@@ -1,0 +1,48 @@
+[project]
+name = "learnable_delays"
+version = "0.1.0"
+description = "Partially observed systems with learnable delays"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name = "Thibault Monsel", email = "thibaultmonsel@gmail.com"},
+]
+
+urls = {repository = "https://github.com/thibmonsel/learnable_delays" }
+dependencies = [
+    "torchdde",
+    "torch>=2.1",
+    "torchvision",
+    "matplotlib",
+    "numpy==1.24",
+    "xarray",
+    "seaborn",
+    "scipy",
+    "jaxtyping>=0.2.24",
+    "typing_extensions>=4.5.0",
+    "tqdm",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+include = ["learnable_delays/*"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.ruff]
+extend-include = ["*.ipynb"]
+fixable = ["I001", "F401"]
+ignore = ["E402", "E721", "E731", "E741", "F722"]
+ignore-init-module-imports = true
+select = ["E", "F", "I001"]
+src = []
+
+[tool.ruff.isort]
+combine-as-imports = true
+extra-standard-library = ["typing_extensions"]
+lines-after-imports = 2
+order-by-type = false

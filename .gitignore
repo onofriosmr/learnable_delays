@@ -1,0 +1,10 @@
+
+
+cavity_data/
+dataset_folder/
+margaret/
+titanic*/
+*.pt 
+meta_data/
+__pycache__/
+*.pyc
