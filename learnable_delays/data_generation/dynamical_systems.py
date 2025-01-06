@@ -24,9 +24,10 @@ def brusellator(y0, ts, args):
         sol[i] = solve_ivp(vector_field, (ts[0], ts[-1]), y0_, t_eval=ts).y.T
     return torch.from_numpy(sol)
 
+
 def ks(dataset_size, ts, L=22, N=128, nu=1, u0=None):
     k = 2 * np.pi * np.fft.rfftfreq(N, d=L / N)
-    if u0 is None :
+    if u0 is None:
         u0_val = np.zeros(
             (
                 dataset_size,
@@ -54,4 +55,3 @@ def ks(dataset_size, ts, L=22, N=128, nu=1, u0=None):
             vector_field, (ts[0], ts[-1]), y0_, t_eval=ts, method="Radau"
         ).y.T
     return torch.from_numpy(sol)
-

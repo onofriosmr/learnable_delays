@@ -5,13 +5,15 @@ import torch
 
 
 class BaseTrainer(abc.ABC):
-    def __init__(self, model, lr_init, lr_final, discretize_then_optimize, saving_path):
+    def __init__(
+        self, model, lr_init, lr_final, discretize_then_optimize, saving_path, loss_func
+    ):
         self.model = model
         self.lr_init = lr_init
         self.lr_final = lr_final
         self.saving_path = saving_path
         self.discretize_then_optimize = discretize_then_optimize
-
+        self.loss_func = loss_func
 
     @abc.abstractmethod
     def train(self):
@@ -73,7 +75,6 @@ class BaseTrainer(abc.ABC):
         ax.plot(length_traj, "r")
         plt.savefig(saving_path, bbox_inches="tight", dpi=100)
         plt.close()
-
 
     @staticmethod
     def plot_lr_evol(lr_evol, saving_path):

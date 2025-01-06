@@ -5,13 +5,18 @@ import torch
 import json
 import os
 
+
 def check_split_indices(ys, saving_path, nb_split_indices):
     for i in range(1, nb_split_indices + 1):
         if not os.path.exists(saving_path + f"/train_indices_{i}.npy"):
             train_len, val_len = int(ys.shape[0] * 0.7), int(ys.shape[0] * 0.8)
             indices = np.arange(ys.shape[0])
             np.random.shuffle(indices)
-            train_indices, val_indices, test_indices = indices[:train_len], indices[train_len:val_len], indices[val_len:]
+            train_indices, val_indices, test_indices = (
+                indices[:train_len],
+                indices[train_len:val_len],
+                indices[val_len:],
+            )
             np.save(saving_path + f"/train_indices_{i}.npy", train_indices)
             np.save(saving_path + f"/val_indices_{i}.npy", val_indices)
             np.save(saving_path + f"/test_indices_{i}.npy", test_indices)
@@ -66,7 +71,7 @@ if __name__ == "__main__":
             ) as file:
                 json.dump([dic_data], file)
 
-        ys = torch.load(saving_path + "/ys.pt",weights_only=True)
+        ys = torch.load(saving_path + "/ys.pt", weights_only=True)
         check_split_indices(ys, saving_path, args.nb_split_indices)
         print(f"Finished generating Brusselator dataset with {args.nb_split_indices}")
 

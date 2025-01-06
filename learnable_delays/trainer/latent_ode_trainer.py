@@ -20,7 +20,6 @@ def loss(model, ts_i, ys_i, key_i):
     return jnp.mean(loss)
 
 
-
 @eqx.filter_jit
 def make_step(model, opt_state, ts_i, ys_i, key_i, optim):
     value, grads = loss(model, ts_i, ys_i, key_i)
@@ -86,8 +85,19 @@ class LatentODETrainer(BaseTrainer):
             ts_ = ts[:, :init_ts_length]
             ys_ = ys[:, :init_ts_length]
             tmp_loss = []
-            for step, (ts_i, ys_i,) in zip(
-                range(max_epochs), dataloader((ts_, ys_,), batch_size, key=loader_key)
+            for step, (
+                ts_i,
+                ys_i,
+            ) in zip(
+                range(max_epochs),
+                dataloader(
+                    (
+                        ts_,
+                        ys_,
+                    ),
+                    batch_size,
+                    key=loader_key,
+                ),
             ):
                 start = time.time()
                 value, model, opt_state, train_key = make_step(
@@ -97,15 +107,20 @@ class LatentODETrainer(BaseTrainer):
                 self.model = model
                 tmp_loss.append(value)
                 end = time.time()
-                print(f"Epochs: {epoch}, step : {step}, Loss: {value}, Computation time: {end - start}, length : {init_ts_length}, patience : {best_val_counter}/{patience}")
+                print(
+                    f"Epochs: {epoch}, step : {step}, Loss: {value}, Computation time: {end - start}, length : {init_ts_length}, patience : {best_val_counter}/{patience}"
+                )
                 ### Visualization ###
                 if epoch % save_figure_every == 0 or epoch == max_epochs - 1:
-                    
+
                     sample_keys = jr.split(sample_key, ts_i.shape[0])
-                    ret = jax.vmap(self.model.sample_determistic)(ts_i, ys_i, key=sample_keys)
+                    ret = jax.vmap(self.model.sample_determistic)(
+                        ts_i, ys_i, key=sample_keys
+                    )
 
                     training_prediction_example_path = (
-                        self.saving_path + f"/training/epoch_{epoch}_{init_ts_length}.png"
+                        self.saving_path
+                        + f"/training/epoch_{epoch}_{init_ts_length}.png"
                     )
                     loss_path = self.saving_path + "/loss.png"
 
@@ -121,7 +136,7 @@ class LatentODETrainer(BaseTrainer):
                     jnp.save(
                         self.saving_path + "/saved_data/last_eval_loss.npy",
                         eval_losses,
-                    )   
+                    )
                     jnp.save(
                         self.saving_path + "/saved_data/last_traj_length.npy",
                         length_traj,
@@ -131,15 +146,20 @@ class LatentODETrainer(BaseTrainer):
                     )
             losses.append(jnp.mean(jnp.array(tmp_loss)))
             length_traj.append(init_ts_length)
-            
+
             if epoch % validate_every == 0:
                 start = time.time()
                 value, model, opt_state, train_key = make_step(
-                    self.model, self.opt_state, ts_test[:, :init_ts_length], ys_test[:, :init_ts_length], train_key, self.optim
+                    self.model,
+                    self.opt_state,
+                    ts_test[:, :init_ts_length],
+                    ys_test[:, :init_ts_length],
+                    train_key,
+                    self.optim,
                 )
                 mean_tmp_eval_loss = jnp.mean(value)
                 eval_losses.append(mean_tmp_eval_loss)
-            
+
                 if mean_tmp_eval_loss.item() < best_val_loss:
                     best_val_loss = mean_tmp_eval_loss
                     best_val_counter = 0
@@ -171,7 +191,7 @@ class LatentODETrainer(BaseTrainer):
                 eqx.tree_serialise_leaves(
                     self.saving_path + "/saved_data/last_model.eqx", model
                 )
-        
+
             if init_ts_length > ts.shape[-1] + 1:
                 print("Finished training, exiting")
                 return

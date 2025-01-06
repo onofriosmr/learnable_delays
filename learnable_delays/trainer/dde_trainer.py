@@ -14,9 +14,20 @@ from trainer.base_trainer import BaseTrainer
 
 class DDETrainer(BaseTrainer):
     def __init__(
-        self, model, lr_init, lr_final, saving_path, discretize_then_optimize=True, solver=Euler(), create_dir=True
+        self,
+        model,
+        lr_init,
+        lr_final,
+        saving_path,
+        discretize_then_optimize=True,
+        loss_func=nn.MSELoss(),
+        solver=Euler(),
+        create_dir=True,
+        wd=10e-7
     ):
-        super().__init__(model, lr_init, lr_final, discretize_then_optimize, saving_path)
+        super().__init__(
+            model, lr_init, lr_final, discretize_then_optimize, saving_path, loss_func
+        )
         self.saving_path = saving_path + "/dde"
         delay_params = list(
             filter(lambda kv: kv[0] in ["delays"], self.model.named_parameters())
@@ -36,7 +47,7 @@ class DDETrainer(BaseTrainer):
                 },
             ],
             lr=lr_init,
-            weight_decay=10e-7,
+            weight_decay=wd,
         )
         self.solver = solver
         if create_dir:
@@ -83,8 +94,7 @@ class DDETrainer(BaseTrainer):
                 _, ret, ys = self.evaluate(
                     ts,
                     data,
-                    init_ts_length,
-                    discretize_then_optimize,
+                    init_ts_length
                 )
 
                 loss = loss_func(ret, ys)
@@ -160,9 +170,7 @@ class DDETrainer(BaseTrainer):
                     ts,
                     val_loader,
                     init_ts_length,
-                    discretize_then_optimize,
                     epoch % save_figure_every == 0,
-                    loss_func,
                 )
                 mean_tmp_eval_loss = torch.mean(tmp_eval_loss)
                 eval_losses = torch.cat([eval_losses, mean_tmp_eval_loss.unsqueeze(0)])
@@ -250,7 +258,18 @@ class DDETrainer(BaseTrainer):
         )
         history_interpolator = TorchLinearInterpolator(ts_history_train, ys_history)
         history_function = lambda t: history_interpolator(t)
-        ret = integrate(self.model, self.solver, ts_train[0], ts_train[-1], ts_train, history_function, None, dto=ts_train[1]-ts_train[0], delays=self.model.delays, discretize_then_optimize=self.discretize_then_optimize)
+        ret = integrate(
+            self.model,
+            self.solver,
+            ts_train[0],
+            ts_train[-1],
+            ts_train,
+            history_function,
+            None,
+            dto=ts_train[1] - ts_train[0],
+            delays=self.model.delays,
+            discretize_then_optimize=self.discretize_then_optimize,
+        )
         return ts_train, ret, ys
 
     def validate(
@@ -264,9 +283,7 @@ class DDETrainer(BaseTrainer):
         eval_losses = []
         self.model.eval()
         for i, eval_data in enumerate(val_loader):
-            _, ret, ys = self.evaluate(
-                ts, eval_data, init_ts_length
-            )
+            _, ret, ys = self.evaluate(ts, eval_data, init_ts_length)
 
             loss = loss_func(ret, ys)
             eval_losses.append(loss.item())
@@ -288,4 +305,3 @@ class DDETrainer(BaseTrainer):
             plt.ylabel(f"Delay #{i} ")
             plt.savefig(saving_path + f"delays_{i}.png", bbox_inches="tight", dpi=100)
             plt.close()
-
