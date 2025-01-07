@@ -1,6 +1,5 @@
 import argparse
 import json
-import os
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
@@ -45,7 +44,7 @@ if __name__ == "__main__":
     dataset_saving_path = args.dataset_saving_path
     seed_train_test_split = args.seed_train_test_split
 
-    device = "cpu"  # torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     ##### LOADING DATA ######
     print("dataset_saving_path", args.dataset_saving_path)
