@@ -5,7 +5,6 @@ import torch
 import json
 import os
 
-
 def check_split_indices(ys, saving_path, nb_split_indices):
     for i in range(1, nb_split_indices + 1):
         if not os.path.exists(saving_path + f"/train_indices_{i}.npy"):

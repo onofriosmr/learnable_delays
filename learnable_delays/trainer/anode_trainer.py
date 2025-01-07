@@ -8,8 +8,8 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from torchdde import Euler, odesolve_adjoint
-from trainer.base_trainer import BaseTrainer
+from torchdde import Euler, integrate
+from .base_trainer import BaseTrainer
 
 
 class ANODETrainer(BaseTrainer):
@@ -167,16 +167,18 @@ class ANODETrainer(BaseTrainer):
                 ],
                 dim=-1,
             )
-        else:
-            y0_aug = ys_train[:, 0]
-        if discretize_then_optimize:
-            ret = self.solver.integrate(
-                self.model,
-                ts_train,
-                y0_aug,
+            ret = integrate(
+            self.model,
+            self.solver,
+            ts_train[0],
+            ts_train[-1],
+            ts_train,
+            y0_aug,
+            None,
+            dto=ts_train[1] - ts_train[0],
+            delays=None,
+            discretize_then_optimize=self.discretize_then_optimize,
             )
-        else:
-            ret = odesolve_adjoint(y0_aug, self.model, ts_train, None, self.solver)
 
         if self.model.augmented_dim > 0:
             return ts_train, ret[..., : -self.model.augmented_dim], ys_train

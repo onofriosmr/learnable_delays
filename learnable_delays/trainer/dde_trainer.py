@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 
 from torchdde import integrate, Euler, TorchLinearInterpolator
-from trainer.base_trainer import BaseTrainer
+from .base_trainer import BaseTrainer
 
 
 class DDETrainer(BaseTrainer):

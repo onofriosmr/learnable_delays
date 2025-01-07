@@ -6,7 +6,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from trainer.base_trainer import BaseTrainer
+from .base_trainer import BaseTrainer
 
 
 class LSTMTrainer(BaseTrainer):
