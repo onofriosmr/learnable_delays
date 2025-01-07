@@ -23,7 +23,7 @@ class DDETrainer(BaseTrainer):
         loss_func=nn.MSELoss(),
         solver=Euler(),
         create_dir=True,
-        wd=10e-7
+        wd=10e-7,
     ):
         super().__init__(
             model, lr_init, lr_final, discretize_then_optimize, saving_path, loss_func
@@ -64,13 +64,12 @@ class DDETrainer(BaseTrainer):
         ts,
         train_loader,
         val_loader,
+        fixed_delays='false',
         init_ts_length=5,
-        loss_func=nn.MSELoss(),
         max_epochs=5000,
         patience=10,
         validate_every=1,
         save_figure_every=50,
-        discretize_then_optimize=False,
     ):
         lr_multiplier = torch.exp(
             torch.log(torch.tensor(self.lr_final / self.lr_init))
@@ -85,19 +84,19 @@ class DDETrainer(BaseTrainer):
         )
         best_val_counter = 0
         best_val_loss = torch.inf
+        if fixed_delays == "true":
+            self.model.delays.requires_grad = False
+            print("Delays are fixed since `fixed_delays` is set to true")
+
         for epoch in range(1, max_epochs + 1):
             self.model.train()
             tmp_loss = []
             for p, data in enumerate(train_loader):
                 self.optimizers.zero_grad()
                 t = time.time()
-                _, ret, ys = self.evaluate(
-                    ts,
-                    data,
-                    init_ts_length
-                )
+                _, ret, ys = self.evaluate(ts, data, init_ts_length)
 
-                loss = loss_func(ret, ys)
+                loss = self.loss_func(ret, ys)
                 loss.backward()
                 self.optimizers.step()
                 try:
@@ -107,7 +106,7 @@ class DDETrainer(BaseTrainer):
 
                 if epoch % save_figure_every == 0 or epoch == max_epochs - 1:
                     print(
-                        "Epoch : {}, Step {}/{}, Length {}, Loss : {:.3e}, Tau {}, Time {}, lr {}, weight {}".format(
+                        "Epoch : {}, Step {}/{}, Length {}, Loss : {:.3e}, Tau {}, Time {}, lr {}".format(
                             epoch,
                             p,
                             len(train_loader),
@@ -116,7 +115,6 @@ class DDETrainer(BaseTrainer):
                             [d.item() for d in self.model.delays],
                             time.time() - t,
                             self.optimizers.param_groups[0]["lr"],
-                            self.optimizers.param_groups[0]["params"][0],
                         )
                     )
                 tmp_loss.append(loss.item())
@@ -266,7 +264,7 @@ class DDETrainer(BaseTrainer):
             ts_train,
             history_function,
             None,
-            dto=ts_train[1] - ts_train[0],
+            dt0=ts_train[1] - ts_train[0],
             delays=self.model.delays,
             discretize_then_optimize=self.discretize_then_optimize,
         )

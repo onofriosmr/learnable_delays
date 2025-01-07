@@ -168,16 +168,16 @@ class ANODETrainer(BaseTrainer):
                 dim=-1,
             )
             ret = integrate(
-            self.model,
-            self.solver,
-            ts_train[0],
-            ts_train[-1],
-            ts_train,
-            y0_aug,
-            None,
-            dto=ts_train[1] - ts_train[0],
-            delays=None,
-            discretize_then_optimize=self.discretize_then_optimize,
+                self.model,
+                self.solver,
+                ts_train[0],
+                ts_train[-1],
+                ts_train,
+                y0_aug,
+                None,
+                dto=ts_train[1] - ts_train[0],
+                delays=None,
+                discretize_then_optimize=self.discretize_then_optimize,
             )
 
         if self.model.augmented_dim > 0:
