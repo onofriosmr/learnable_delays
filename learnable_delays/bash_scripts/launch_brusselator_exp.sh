@@ -64,8 +64,9 @@ python "${SCRIPT_DIR}/../brusselator.py" \
     --seed="$SEED"
 
 {
-mv out${SLURM_JOB_ID}.out ${default_dir}/
-mv out${SLURM_JOB_ID}.err ${default_dir}/
+mv "${SCRIPT_DIR}/out${SLURM_JOB_ID}.out" "${TRAIN_SAVE_DIR}/"
+mv "${SCRIPT_DIR}/out${SLURM_JOB_ID}.err" "${TRAIN_SAVE_DIR}/"
 } || {
 echo "Running locally"
 }
+

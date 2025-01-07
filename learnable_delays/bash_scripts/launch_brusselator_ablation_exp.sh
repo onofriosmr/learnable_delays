@@ -74,11 +74,12 @@ python "${SCRIPT_DIR}/../brusselator_ablation.py" \
     --seed="$SEED"
 
 
-{ # your 'try' block
-    mv out_${slurm_filename}.out ${default_dir}/
-    mv out_${slurm_filename}.err ${default_dir}/
-} || { # your 'catch' block
-    mv out_${SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID}.out ${default_dir}/
-    mv out_${SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID}.err ${default_dir}/
-    }
+{
+mv "${SCRIPT_DIR}/out_${SLURM_FILENAME}.out" "${TRAIN_SAVE_DIR}/"
+mv "${SCRIPT_DIR}/out_${SLURM_FILENAME}.err" "${TRAIN_SAVE_DIR}/"
+} || {
+mv "${SCRIPT_DIR}/out_${SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID}.out" "${TRAIN_SAVE_DIR}/"
+mv "${SCRIPT_DIR}/out_${SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID}.err" "${TRAIN_SAVE_DIR}/"
+}
+
 
