@@ -10,8 +10,7 @@ authors = [
 
 urls = {repository = "https://github.com/thibmonsel/learnable_delays" }
 dependencies = [
-    "torchdde",
-    "torch>=2.1",
+    "torchdde @ git+https://github.com/thibmonsel/torchdde.git@dderom_branch",
     "torchvision",
     "matplotlib",
     "numpy",

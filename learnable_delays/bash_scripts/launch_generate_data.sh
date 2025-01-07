@@ -1,8 +1,20 @@
 #!/bin/bash
 
 # Get the directory of the current script
-SCRIPT_FILE=$(scontrol show job $SLURM_JOB_ID | grep Command= | cut -d'=' -f2)
-SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_FILE")" && pwd)
+# Get the directory of the current script
+try() {
+    SCRIPT_FILE=$(scontrol show job $SLURM_JOB_ID | grep Command= | cut -d'=' -f2)
+    SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_FILE")" && pwd)
+}
+
+catch() {
+    echo "Failed to get script file path. Using fallback method."
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"}
+
+try
+if [ $? -eq 0 ]; then
+    catch
+fi
 echo "Script dir: ${SCRIPT_DIR}"
 
 DATASET_SAVE_DIR="${SCRIPT_DIR}/../../dataset_folder/"

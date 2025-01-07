@@ -9,12 +9,21 @@
 set -x
 
 # Get the directory of the current script
-echo "SLURM_SUBMIT_DIR: ${SLURM_SUBMIT_DIR}"
-
 # Get the directory of the current script
-SCRIPT_FILE=$(scontrol show job $SLURM_JOB_ID | grep Command= | cut -d'=' -f2)
-SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_FILE")" && pwd)
+try() {
+    SCRIPT_FILE=$(scontrol show job $SLURM_JOB_ID | grep Command= | cut -d'=' -f2)
+    SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_FILE")" && pwd)
+}
 
+catch() {
+    echo "Failed to get script file path. Using fallback method."
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
+}
+
+try
+if [ $? -eq "." ]; then
+    catch
+fi
 DATASET_SAVE_DIR="${SCRIPT_DIR}/../../dataset_folder/brusselator/"
 # Set current date and time
 NOW=$(date +"%m_%d_%Y_%H:%M:%S")
@@ -26,7 +35,6 @@ else
     TRAIN_SAVE_DIR="${SCRIPT_DIR}/../../meta_data/brusselator/$2/${NOW}"
 fi 
 
-echo "bash source: ${BASH_SOURCE[0]}"
 echo "Script dir: ${SCRIPT_DIR}"
 echo "Dataset save dir: ${DATASET_SAVE_DIR}"
 echo "Train save dir: ${TRAIN_SAVE_DIR}"
