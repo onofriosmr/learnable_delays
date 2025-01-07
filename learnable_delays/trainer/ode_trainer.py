@@ -6,19 +6,29 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from torchdde import Euler, odesolve_adjoint
-from trainer.base_trainer import BaseTrainer
+from torchdde import Euler, integrate
+from .base_trainer import BaseTrainer
 
 
 class ODETrainer(BaseTrainer):
     def __init__(
-        self, model, lr_init, lr_final, saving_path, solver=Euler(), create_dir=True
+        self,
+        model,
+        lr_init,
+        lr_final,
+        discretize_then_optimize,
+        saving_path,
+        solver=Euler(),
+        create_dir=True,
+        wd=10e-7
     ):
-        super().__init__(model, lr_init, lr_final, saving_path)
+        super().__init__(
+            model, lr_init, lr_final, discretize_then_optimize, saving_path, loss_func
+        )
         self.saving_path = saving_path + "/ode"
         self.solver = solver
         self.optimizers = torch.optim.Adam(
-            self.model.parameters(), lr=lr_init, weight_decay=10e-5
+            self.model.parameters(), lr=lr_init, weight_decay=wd
         )
         if create_dir:
             self.create_directories()
@@ -34,15 +44,11 @@ class ODETrainer(BaseTrainer):
         train_loader,
         val_loader,
         init_ts_length=5,
-        loss_func=nn.MSELoss(),
         max_epochs=5000,
         patience=10,
         validate_every=1,
         save_figure_every=50,
-        discretize_then_optimize=False,
     ):
-        if discretize_then_optimize:
-            print("Your are using discretize then optimize.")
         lr_multiplier = torch.exp(
             torch.log(torch.tensor(self.lr_final / self.lr_init))
             / (ts.shape[0] + 1 - init_ts_length)
@@ -64,9 +70,8 @@ class ODETrainer(BaseTrainer):
                     ts,
                     data,
                     init_ts_length,
-                    discretize_then_optimize,
                 )
-                loss = loss_func(ret, ys)
+                loss = self.loss_func(ret, ys)
                 loss.backward()
                 self.optimizers.step()
                 if epoch % save_figure_every == 0 or epoch == max_epochs - 1:
@@ -111,9 +116,7 @@ class ODETrainer(BaseTrainer):
                     ts,
                     val_loader,
                     init_ts_length,
-                    discretize_then_optimize,
                     epoch % save_figure_every == 0,
-                    loss_func,
                 )
                 mean_tmp_eval_loss = torch.mean(tmp_eval_loss)
                 eval_losses = torch.cat([eval_losses, mean_tmp_eval_loss.unsqueeze(0)])
@@ -147,15 +150,20 @@ class ODETrainer(BaseTrainer):
                     print("Finished training, exiting")
                     return
 
-    def evaluate(self, ts, data, init_ts_length, discretize_then_optimize):
-        ts_train = ts[:init_ts_length]
-        ys_train = data[:, :init_ts_length]
-        if discretize_then_optimize:
-            ret = self.solver.integrate(self.model, ts_train, ys_train[:, 0], None)
-        else:
-            ret = odesolve_adjoint(
-                ys_train[:, 0], self.model, ts_train, None, self.solver
-            )
+    def evaluate(self, ts, data, init_ts_length):
+        ts_train, ys_train = ts[:init_ts_length], data[:, :init_ts_length]
+        ret = integrate(
+            self.model,
+            self.solver,
+            ts_train[0],
+            ts_train[-1],
+            ts_train,
+            ys_train[:, 0],
+            None,
+            dto=ts_train[1] - ts_train[0],
+            delays=None,
+            discretize_then_optimize=self.discretize_then_optimize,
+        )
         return ts_train, ret, ys_train
 
     def validate(
@@ -163,18 +171,14 @@ class ODETrainer(BaseTrainer):
         ts,
         val_loader,
         init_ts_length,
-        discretize_then_optimize,
         plot_last_test_batch,
-        loss_func=nn.MSELoss(),
     ):
         eval_losses = []
         self.model.eval()
         for i, eval_data in enumerate(val_loader):
-            _, ret, ys = self.evaluate(
-                ts, eval_data, init_ts_length, discretize_then_optimize
-            )
+            _, ret, ys = self.evaluate(ts, eval_data, init_ts_length)
 
-            loss = loss_func(ret, ys)
+            loss = self.loss_func(ret, ys)
             eval_losses.append(loss.item())
             if plot_last_test_batch:
                 k = torch.randint(high=ys.shape[0], size=())
