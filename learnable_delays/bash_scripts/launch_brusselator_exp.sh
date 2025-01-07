@@ -13,17 +13,20 @@ set -x
 try() {
     SCRIPT_FILE=$(scontrol show job $SLURM_JOB_ID | grep Command= | cut -d'=' -f2)
     SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_FILE")" && pwd)
+    echo "Script file path inside try: ${SCRIPT_FILE}"
 }
 
 catch() {
     echo "Failed to get script file path. Using fallback method."
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
+    echo "Script file path inside catch: ${SCRIPT_FILE}"
 }
 
 try
-if [ $? -eq "." ]; then
+if [ "${SCRIPT_DIR: -3}" == ".sh" ]; then
     catch
 fi
+
 DATASET_SAVE_DIR="${SCRIPT_DIR}/../../dataset_folder/brusselator/"
 # Set current date and time
 NOW=$(date +"%m_%d_%Y_%H:%M:%S")

@@ -23,9 +23,10 @@ catch() {
 }
 
 try
-if [ $? -eq "." ]; then
+if [ "${SCRIPT_DIR: -3}" == ".sh" ]; then
     catch
 fi
+
 DATASET_SAVE_DIR="${SCRIPT_DIR}/../../dataset_folder/brusselator/"
 # Set current date and time
 NOW=$(date +"%m_%d_%Y_%H:%M:%S")

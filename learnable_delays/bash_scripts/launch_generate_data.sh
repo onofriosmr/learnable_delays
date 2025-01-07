@@ -12,7 +12,7 @@ catch() {
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"}
 
 try
-if [ $? -eq 0 ]; then
+if [ "${?: -3}" != ".sh" ]; then
     catch
 fi
 echo "Script dir: ${SCRIPT_DIR}"

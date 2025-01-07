@@ -1,9 +1,7 @@
 import os
 import time
-import warnings
 from statistics import mean
 
-import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn as nn
@@ -66,7 +64,7 @@ class ANODETrainer(BaseTrainer):
                     data,
                     init_ts_length,
                 )
-                loss = loss_func(ret, ys)
+                loss = self.loss_func(ret, ys)
                 loss.backward()
                 self.optimizers.step()
                 if epoch % save_figure_every == 0 or epoch == max_epochs - 1:
