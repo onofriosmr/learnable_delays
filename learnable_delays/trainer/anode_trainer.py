@@ -14,13 +14,16 @@ from .base_trainer import BaseTrainer
 
 class ANODETrainer(BaseTrainer):
     def __init__(
-        self, model, lr_init, lr_final, saving_path, solver=Euler(), create_dir=True
+        self, model, lr_init, lr_final, saving_path, discretize_then_optimize=True,
+        loss_func=nn.MSELoss(),solver=Euler(), create_dir=True, wd=10-7,
     ):
-        super().__init__(model, lr_init, lr_final, saving_path)
+        super().__init__(
+            model, lr_init, lr_final, discretize_then_optimize, saving_path, loss_func
+        )
         self.saving_path = saving_path + "/anode"
         self.solver = solver
         self.optimizers = torch.optim.Adam(
-            self.model.parameters(), lr=lr_init, weight_decay=10e-5
+            self.model.parameters(), lr=lr_init, weight_decay=wd
         )
         if create_dir:
             self.create_directories()
@@ -36,15 +39,11 @@ class ANODETrainer(BaseTrainer):
         train_loader,
         val_loader,
         init_ts_length=5,
-        loss_func=nn.MSELoss(),
         max_epochs=5000,
         patience=10,
         validate_every=1,
         save_figure_every=50,
-        discretize_then_optimize=False,
     ):
-        if discretize_then_optimize:
-            print("Your are using discretize then optimize.")
         lr_multiplier = torch.exp(
             torch.log(torch.tensor(self.lr_final / self.lr_init))
             / (ts.shape[0] + 1 - init_ts_length)
@@ -66,7 +65,6 @@ class ANODETrainer(BaseTrainer):
                     ts,
                     data,
                     init_ts_length,
-                    discretize_then_optimize,
                 )
                 loss = loss_func(ret, ys)
                 loss.backward()
@@ -117,9 +115,7 @@ class ANODETrainer(BaseTrainer):
                     ts,
                     val_loader,
                     init_ts_length,
-                    discretize_then_optimize,
                     epoch % save_figure_every == 0,
-                    loss_func,
                 )
                 mean_tmp_eval_loss = torch.mean(tmp_eval_loss)
                 eval_losses = torch.cat([eval_losses, mean_tmp_eval_loss.unsqueeze(0)])
@@ -153,7 +149,7 @@ class ANODETrainer(BaseTrainer):
                     print("Finished training, exiting")
                     return
 
-    def evaluate(self, ts, data, init_ts_length, discretize_then_optimize):
+    def evaluate(self, ts, data, init_ts_length):
         ts_train = ts[:init_ts_length]
         ys_train = data[:, :init_ts_length]
         if self.model.augmented_dim > 0:
@@ -175,7 +171,7 @@ class ANODETrainer(BaseTrainer):
                 ts_train,
                 y0_aug,
                 None,
-                dto=ts_train[1] - ts_train[0],
+                dt0=ts_train[1] - ts_train[0],
                 delays=None,
                 discretize_then_optimize=self.discretize_then_optimize,
             )
@@ -190,18 +186,16 @@ class ANODETrainer(BaseTrainer):
         ts,
         val_loader,
         init_ts_length,
-        discretize_then_optimize,
         plot_last_test_batch,
-        loss_func=nn.MSELoss(),
     ):
         eval_losses = []
         self.model.eval()
         for i, eval_data in enumerate(val_loader):
             _, ret, ys = self.evaluate(
-                ts, eval_data, init_ts_length, discretize_then_optimize
+                ts, eval_data, init_ts_length
             )
 
-            loss = loss_func(ret, ys)
+            loss = self.loss_func(ret, ys)
             eval_losses.append(loss.item())
             if plot_last_test_batch:
                 k = torch.randint(high=ys.shape[0], size=())

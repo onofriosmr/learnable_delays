@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
@@ -44,7 +45,7 @@ if __name__ == "__main__":
     dataset_saving_path = args.dataset_saving_path
     seed_train_test_split = args.seed_train_test_split
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = "cpu"  # torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     ##### LOADING DATA ######
     print("dataset_saving_path", args.dataset_saving_path)
@@ -137,7 +138,7 @@ if __name__ == "__main__":
             max_epochs=max_epochs,
             validate_every=validate_every,
             patience=patience,
-            save_figure_every=5,
+            save_figure_every=500,
         )
 
     if args.model == "anode":
@@ -156,6 +157,7 @@ if __name__ == "__main__":
             lr_final=lr / 10,
             saving_path=args.train_saving_path,
             solver=RK4(),
+            discretize_then_optimize=discretize_then_optimize,
         )
 
         dic_data = {
@@ -199,7 +201,6 @@ if __name__ == "__main__":
             validate_every=validate_every,
             patience=patience,
             save_figure_every=500,
-            discretize_then_optimize=True,
         )
 
     if args.model == "lstm":

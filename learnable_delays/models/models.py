@@ -31,10 +31,9 @@ class NODE(nn.Module):
             hidden_channels=depth * [width_size] + [out_size],
             activation_layer=activation,
         )
-        self.final_activation = final_activation()
 
     def forward(self, t, z, args):
-        return self.final_activation(self.mlp(z))
+        return self.mlp(z)
 
 
 class ANODE(nn.Module):
