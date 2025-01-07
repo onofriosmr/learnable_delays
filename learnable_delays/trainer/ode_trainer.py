@@ -20,7 +20,7 @@ class ODETrainer(BaseTrainer):
         saving_path,
         solver=Euler(),
         create_dir=True,
-        wd=10e-7
+        wd=10e-7,
     ):
         super().__init__(
             model, lr_init, lr_final, discretize_then_optimize, saving_path, loss_func

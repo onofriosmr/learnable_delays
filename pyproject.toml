@@ -14,7 +14,7 @@ dependencies = [
     "torch>=2.1",
     "torchvision",
     "matplotlib",
-    "numpy==1.24",
+    "numpy",
     "xarray",
     "seaborn",
     "scipy",

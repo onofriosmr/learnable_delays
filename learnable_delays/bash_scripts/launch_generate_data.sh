@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # Get the directory of the current script
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
+SCRIPT_FILE=$(scontrol show job $SLURM_JOB_ID | grep Command= | cut -d'=' -f2)
+SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_FILE")" && pwd)
 echo "Script dir: ${SCRIPT_DIR}"
 
 DATASET_SAVE_DIR="${SCRIPT_DIR}/../../dataset_folder/"
@@ -18,7 +19,7 @@ python "${SCRIPT_DIR}/../data_generation/data_generator.py" \
     --dataset_saving_path="${DATASET_SAVE_DIR}" \
     --dataset="ks"
 
-# Generate Cavity system dataset
-# python "${SCRIPT_DIR}/../data_generation/data_generator.py" \
-#     --dataset_saving_path="${DATASET_SAVE_DIR}" \
-#     --dataset="cavity"
+Generate Cavity system dataset
+python "${SCRIPT_DIR}/../data_generation/data_generator.py" \
+    --dataset_saving_path="${DATASET_SAVE_DIR}" \
+    --dataset="cavity"

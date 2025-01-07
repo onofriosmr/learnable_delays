@@ -8,8 +8,9 @@ import jax.numpy as jnp
 import jax.random as jr
 import optax
 import diffrax
-from trainer.base_trainer import BaseTrainer
-from model import dataloader
+
+from learnable_delays.trainer.base_trainer import BaseTrainer
+from learnable_delays.models.latent_ode import dataloader
 
 
 @eqx.filter_value_and_grad
