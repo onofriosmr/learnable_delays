@@ -13,7 +13,7 @@ from .base_trainer import BaseTrainer
 class ANODETrainer(BaseTrainer):
     def __init__(
         self, model, lr_init, lr_final, saving_path, discretize_then_optimize=True,
-        loss_func=nn.MSELoss(),solver=Euler(), create_dir=True, wd=10-7,
+        loss_func=nn.MSELoss(),solver=Euler(), create_dir=True, wd=10e-7,
     ):
         super().__init__(
             model, lr_init, lr_final, discretize_then_optimize, saving_path, loss_func
@@ -21,7 +21,7 @@ class ANODETrainer(BaseTrainer):
         self.saving_path = saving_path + "/anode"
         self.solver = solver
         self.optimizers = torch.optim.Adam(
-            self.model.parameters(), lr=lr_init, weight_decay=wd
+            self.model.parameters(), lr=lr_init, weight_decay=wd, fused=True
         )
         if create_dir:
             self.create_directories()

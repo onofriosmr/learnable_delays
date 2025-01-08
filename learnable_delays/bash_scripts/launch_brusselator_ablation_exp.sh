@@ -11,21 +11,15 @@ set -x
 
 nvidia-smi
 
-# Get the directory of the current script
-try() {
-    SCRIPT_FILE=$(scontrol show job $SLURM_JOB_ID | grep Command= | cut -d'=' -f2)
-    SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_FILE")" && pwd)
-}
-
-catch() {
-    echo "Failed to get script file path. Using fallback method."
-    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
-}
-
-try
-if [ "${SCRIPT_DIR: -3}" == ".sh" ]; then
-    catch
+if [ -n $SLURM_JOB_ID ];  then
+    # check the original location through scontrol and $SLURM_JOB_ID
+    SCRIPT_PATH=$(scontrol show job $SLURM_JOBID | awk -F= '/Command=/{print $2}')
+else
+    # otherwise: started with bash. Get the real location.
+    SCRIPT_PATH=$(realpath $0)
 fi
+SCRIPT_DIR=$(dirname "$(dirname "${THEPATH}")")
+
 
 DATASET_SAVE_DIR="${SCRIPT_DIR}/../../dataset_folder/brusselator/"
 # Set current date and time

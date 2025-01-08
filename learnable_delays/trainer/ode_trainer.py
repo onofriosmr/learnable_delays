@@ -29,7 +29,7 @@ class ODETrainer(BaseTrainer):
         self.saving_path = saving_path + "/ode"
         self.solver = solver
         self.optimizers = torch.optim.Adam(
-            self.model.parameters(), lr=lr_init, weight_decay=wd
+            self.model.parameters(), lr=lr_init, weight_decay=wd, fused=True
         )
         if create_dir:
             self.create_directories()

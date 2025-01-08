@@ -10,11 +10,11 @@ from .base_trainer import BaseTrainer
 
 
 class LSTMTrainer(BaseTrainer):
-    def __init__(self, model, lr_init, lr_final, saving_path, create_dir=True):
+    def __init__(self, model, lr_init, lr_final, saving_path, create_dir=True, wd=10e-7):
         super().__init__(model, lr_init, lr_final, saving_path)
         self.saving_path = saving_path + "/lstm"
         self.optimizers = torch.optim.Adam(
-            self.model.parameters(), lr=lr_init, weight_decay=10e-5
+            self.model.parameters(), lr=lr_init, weight_decay=wd, fused=True
         )
         if create_dir:
             self.create_directories()

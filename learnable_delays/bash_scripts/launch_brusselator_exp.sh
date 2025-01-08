@@ -9,12 +9,19 @@
 set -x
 
 # Get the directory of the current script
-# Get the directory of the current script
-try() {
-    SCRIPT_FILE=$(scontrol show job $SLURM_JOB_ID | grep Command= | cut -d'=' -f2)
-    SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_FILE")" && pwd)
-    echo "Script file path inside try: ${SCRIPT_FILE}"
-}
+
+if [ -n $SLURM_JOB_ID ];  then
+    # check the original location through scontrol and $SLURM_JOB_ID
+    SCRIPT_PATH=$(scontrol show job $SLURM_JOBID | awk -F= '/Command=/{print $2}')
+else
+    # otherwise: started with bash. Get the real location.
+    SCRIPT_PATH=$(realpath $0)
+fi
+SCRIPT_DIR=$(dirname "$(dirname "${THEPATH}")")
+
+
+# SCRIPT_DIR="${SLURM_SUBMIT_DIR}"
+echo "Script file path: ${SCRIPT_DIR}"
 
 catch() {
     echo "Failed to get script file path. Using fallback method."
@@ -23,7 +30,7 @@ catch() {
 }
 
 try
-if [ "${SCRIPT_DIR: -3}" == ".sh" ]; then
+if [ "${SCRIPT_DIR: -3}" != ".sh" ]; then
     catch
 fi
 
@@ -48,7 +55,7 @@ INIT_TS_LENGTH=120
 PATIENCE=20
 LR=0.001
 DELAYS=2
-MODEL="dde"
+MODEL="anode"
 FIXED_DELAYS="false" # either true or false
 SEED=$((RANDOM % 10000 + 1))
 

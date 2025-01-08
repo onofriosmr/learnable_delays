@@ -48,6 +48,7 @@ class DDETrainer(BaseTrainer):
             ],
             lr=lr_init,
             weight_decay=wd,
+            fused=True
         )
         self.solver = solver
         if create_dir:
