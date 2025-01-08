@@ -31,7 +31,7 @@ if __name__ == "__main__":
     parser.add_argument("--seed_train_test_split", type=int)
     parser.add_argument("--dataset_saving_path", type=str)
     parser.add_argument("--train_saving_path", type=str)
-    parser.add_argument("--fixed_delays", type=str, default='false')
+    parser.add_argument("--fixed_delays", type=str, default="false")
     parser.add_argument("--delays", type=int, default=1)
     parser.add_argument(
         "--model",
@@ -47,17 +47,21 @@ if __name__ == "__main__":
 
     ##### LOADING DATA ######
     print("dataset_saving_path", args.dataset_saving_path)
-    ys, ts = torch.load(args.dataset_saving_path + "/ys.pt", weights_only=True), torch.load(
-        args.dataset_saving_path + "/ts.pt", weights_only=True
-    )
+    ys, ts = torch.load(
+        args.dataset_saving_path + "/ys.pt", weights_only=True
+    ), torch.load(args.dataset_saving_path + "/ts.pt", weights_only=True)
     ys = ys.to(torch.float32)
     ys, ts = ys.to(device), ts.to(device)
     print("ys.shape, ts.shape", ys.shape, ts.shape)
 
     train_idx, val_idx, test_idx = (
-        np.load(args.dataset_saving_path + f"/train_indices_{seed_train_test_split}.npy"),
+        np.load(
+            args.dataset_saving_path + f"/train_indices_{seed_train_test_split}.npy"
+        ),
         np.load(args.dataset_saving_path + f"/val_indices_{seed_train_test_split}.npy"),
-        np.load(args.dataset_saving_path + f"/test_indices_{seed_train_test_split}.npy"),
+        np.load(
+            args.dataset_saving_path + f"/test_indices_{seed_train_test_split}.npy"
+        ),
     )
 
     train_loader = DataLoader(ys[train_idx], batch_size=1024, shuffle=True)
@@ -123,7 +127,9 @@ if __name__ == "__main__":
         for i in range(ys.shape[0]):
             plt.plot(ys[i].cpu().detach().numpy(), label="Truth")
         plt.savefig(
-            args.train_saving_path + "/dde/training_data.png", bbox_inches="tight", dpi=100
+            args.train_saving_path + "/dde/training_data.png",
+            bbox_inches="tight",
+            dpi=100,
         )
         plt.close()
 
@@ -297,7 +303,9 @@ if __name__ == "__main__":
         for i in range(ys.shape[0]):
             plt.plot(ys[i].cpu().detach().numpy(), label="Truth")
         plt.savefig(
-            args.train_saving_path + "/ode/training_data.png", bbox_inches="tight", dpi=100
+            args.train_saving_path + "/ode/training_data.png",
+            bbox_inches="tight",
+            dpi=100,
         )
         plt.close()
 

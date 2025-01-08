@@ -24,7 +24,7 @@ if __name__ == "__main__":
     parser.add_argument("--seed_train_test_split", type=int)
     parser.add_argument("--dataset_saving_path", type=str)
     parser.add_argument("--train_saving_path", type=str)
-    parser.add_argument("--fixed_delays", type=str, default='false')
+    parser.add_argument("--fixed_delays", type=str, default="false")
     parser.add_argument("--delays", type=int, default=1)
 
     args = parser.parse_args()
@@ -36,17 +36,21 @@ if __name__ == "__main__":
 
     ##### LOADING DATA ######
     print("dataset_saving_path", args.dataset_saving_path)
-    ys, ts = torch.load(args.dataset_saving_path + "/ys.pt", weights_only=True), torch.load(
-        args.dataset_saving_path + "/ts.pt", weights_only=True
-    )
+    ys, ts = torch.load(
+        args.dataset_saving_path + "/ys.pt", weights_only=True
+    ), torch.load(args.dataset_saving_path + "/ts.pt", weights_only=True)
     ys = ys.to(torch.float32)
     ys, ts = ys.to(device), ts.to(device)
     print("ys.shape, ts.shape", ys.shape, ts.shape)
 
     train_idx, val_idx, test_idx = (
-        np.load(args.dataset_saving_path + f"/train_indices_{seed_train_test_split}.npy"),
+        np.load(
+            args.dataset_saving_path + f"/train_indices_{seed_train_test_split}.npy"
+        ),
         np.load(args.dataset_saving_path + f"/val_indices_{seed_train_test_split}.npy"),
-        np.load(args.dataset_saving_path + f"/test_indices_{seed_train_test_split}.npy"),
+        np.load(
+            args.dataset_saving_path + f"/test_indices_{seed_train_test_split}.npy"
+        ),
     )
 
     train_loader = DataLoader(ys[train_idx], batch_size=1024, shuffle=True)
@@ -69,7 +73,9 @@ if __name__ == "__main__":
 
     range_delays = torch.linspace(0.5, 1.0, 6)
     x, y = np.meshgrid(range_delays, range_delays)
-    possible_delays = torch.from_numpy(np.concatenate([x.reshape(1,-1),y.reshape(1,-1)],axis=0).T).float()
+    possible_delays = torch.from_numpy(
+        np.concatenate([x.reshape(1, -1), y.reshape(1, -1)], axis=0).T
+    ).float()
     list_delays = possible_delays[array_id]
 
     list_delays = list_delays.to(device)
@@ -95,7 +101,7 @@ if __name__ == "__main__":
             "input_shape": ys.shape,
             "dataset_size": ys.shape[0],
             "batch_size ": train_loader.batch_size,
-            "fixed_delays" : fixed_delays,
+            "fixed_delays": fixed_delays,
             "nb_delays": args.delays,
             "delays_init": list([l.item() for l in list_delays.cpu()]),
             "init_ts_length": init_ts_length,
@@ -134,4 +140,3 @@ if __name__ == "__main__":
         patience=patience,
         save_figure_every=5,
     )
-

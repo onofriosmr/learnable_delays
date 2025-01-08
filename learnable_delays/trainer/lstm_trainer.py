@@ -10,7 +10,16 @@ from .base_trainer import BaseTrainer
 
 
 class LSTMTrainer(BaseTrainer):
-    def __init__(self, model, lr_init, lr_final, saving_path, loss_func=nn.MSELoss(), create_dir=True, wd=10e-7):
+    def __init__(
+        self,
+        model,
+        lr_init,
+        lr_final,
+        saving_path,
+        loss_func=nn.MSELoss(),
+        create_dir=True,
+        wd=10e-7,
+    ):
         super().__init__(model, lr_init, lr_final, True, loss_func, saving_path)
         self.saving_path = saving_path + "/lstm"
         self.optimizers = torch.optim.Adam(
@@ -152,12 +161,7 @@ class LSTMTrainer(BaseTrainer):
         )
 
     def validate(
-        self,
-        ts,
-        val_loader,
-        init_ts_length,
-        history_given,
-        plot_last_test_batch
+        self, ts, val_loader, init_ts_length, history_given, plot_last_test_batch
     ):
         eval_losses = []
         self.model.eval()

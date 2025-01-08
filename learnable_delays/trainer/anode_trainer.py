@@ -12,8 +12,16 @@ from .base_trainer import BaseTrainer
 
 class ANODETrainer(BaseTrainer):
     def __init__(
-        self, model, lr_init, lr_final, saving_path, discretize_then_optimize=True,
-        loss_func=nn.MSELoss(),solver=Euler(), create_dir=True, wd=10e-7,
+        self,
+        model,
+        lr_init,
+        lr_final,
+        saving_path,
+        discretize_then_optimize=True,
+        loss_func=nn.MSELoss(),
+        solver=Euler(),
+        create_dir=True,
+        wd=10e-7,
     ):
         super().__init__(
             model, lr_init, lr_final, discretize_then_optimize, saving_path, loss_func
@@ -189,9 +197,7 @@ class ANODETrainer(BaseTrainer):
         eval_losses = []
         self.model.eval()
         for i, eval_data in enumerate(val_loader):
-            _, ret, ys = self.evaluate(
-                ts, eval_data, init_ts_length
-            )
+            _, ret, ys = self.evaluate(ts, eval_data, init_ts_length)
 
             loss = self.loss_func(ret, ys)
             eval_losses.append(loss.item())
