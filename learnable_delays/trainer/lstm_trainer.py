@@ -10,8 +10,8 @@ from .base_trainer import BaseTrainer
 
 
 class LSTMTrainer(BaseTrainer):
-    def __init__(self, model, lr_init, lr_final, saving_path, create_dir=True, wd=10e-7):
-        super().__init__(model, lr_init, lr_final, saving_path)
+    def __init__(self, model, lr_init, lr_final, saving_path, loss_func=nn.MSELoss(), create_dir=True, wd=10e-7):
+        super().__init__(model, lr_init, lr_final, True, loss_func, saving_path)
         self.saving_path = saving_path + "/lstm"
         self.optimizers = torch.optim.Adam(
             self.model.parameters(), lr=lr_init, weight_decay=wd, fused=True
@@ -31,7 +31,6 @@ class LSTMTrainer(BaseTrainer):
         val_loader,
         init_ts_length=5,
         history_given=10,
-        loss_func=nn.MSELoss(),
         max_epochs=5000,
         patience=10,
         validate_every=1,
@@ -56,7 +55,7 @@ class LSTMTrainer(BaseTrainer):
                 self.optimizers.zero_grad()
                 t = time.time()
                 _, ret, ys = self.evaluate(ts, data, init_ts_length, history_given)
-                loss = loss_func(ret, ys)
+                loss = self.loss_func(ret, ys)
                 loss.backward()
                 self.optimizers.step()
                 if epoch % save_figure_every == 0 or epoch == max_epochs - 1:
@@ -104,7 +103,6 @@ class LSTMTrainer(BaseTrainer):
                     init_ts_length,
                     history_given,
                     epoch % save_figure_every == 0,
-                    loss_func,
                 )
                 mean_tmp_eval_loss = torch.mean(tmp_eval_loss)
                 eval_losses = torch.cat([eval_losses, mean_tmp_eval_loss.unsqueeze(0)])
@@ -141,7 +139,7 @@ class LSTMTrainer(BaseTrainer):
         y, h0 = self.model(data[:, :history_given, :])
         y = data[:, history_given, :][:, None, ...]
         pred = [y]
-        for i in range(init_ts_length - history_given - 2):
+        for _ in range(init_ts_length - history_given - 2):
             y, h0 = self.model(y, h0)
             y = y[:, -1:, :]
             pred.append(y)
@@ -159,14 +157,13 @@ class LSTMTrainer(BaseTrainer):
         val_loader,
         init_ts_length,
         history_given,
-        plot_last_test_batch,
-        loss_func=nn.MSELoss(),
+        plot_last_test_batch
     ):
         eval_losses = []
         self.model.eval()
         for i, eval_data in enumerate(val_loader):
             _, ret, ys = self.evaluate(ts, eval_data, init_ts_length, history_given)
-            loss = loss_func(ret, ys)
+            loss = self.loss_func(ret, ys)
             eval_losses.append(loss.item())
             if plot_last_test_batch:
                 k = torch.randint(high=ys.shape[0], size=())
