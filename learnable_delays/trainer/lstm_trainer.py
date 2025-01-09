@@ -20,7 +20,7 @@ class LSTMTrainer(BaseTrainer):
         create_dir=True,
         wd=10e-7,
     ):
-        super().__init__(model, lr_init, lr_final, True, loss_func, saving_path)
+        super().__init__(model, lr_init, lr_final, True, saving_path, loss_func)
         self.saving_path = saving_path + "/lstm"
         self.optimizers = torch.optim.Adam(
             self.model.parameters(), lr=lr_init, weight_decay=wd, fused=True
