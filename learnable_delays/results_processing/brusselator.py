@@ -16,7 +16,7 @@ from learnable_delays.results_processing.misc import (
     table_testset_error,
     get_confidence_interval,
     load_all_tested_model,
-    get_number_params
+    get_number_params,
 )
 
 
@@ -127,7 +127,9 @@ if __name__ == "__main__":
     ########################################################
 
     seed_train_test_split = torch.randint(1, 5, (1,)).item()
-    ts, ys = load_test_data("brusselator", dataset_saving_path, seed_train_test_split=seed_train_test_split)
+    ts, ys = load_test_data(
+        "brusselator", dataset_saving_path, seed_train_test_split=seed_train_test_split
+    )
     ts, ys = ts.to(device), ys.to(device)
 
     in_size, out_size, width_size, depth, list_delays, history_given = (
@@ -216,13 +218,13 @@ if __name__ == "__main__":
     print("NODE #params", get_number_params(node))
     print("LSTM #params", get_number_params(gru))
     print(
-            "LATENT ODE #params",
-            sum(
-                x.size
-                for x in jax.tree_util.tree_leaves(eqx.filter(latent_ode, eqx.is_array))
-            ),
-        )
-    
+        "LATENT ODE #params",
+        sum(
+            x.size
+            for x in jax.tree_util.tree_leaves(eqx.filter(latent_ode, eqx.is_array))
+        ),
+    )
+
     ########################################################
     ################## EVALUATING TESTSET ##################
     ########################################################

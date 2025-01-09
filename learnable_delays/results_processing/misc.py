@@ -38,6 +38,7 @@ def get_confidence_interval(*args):
 def get_number_params(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
+
 def associate_split_idx_with_path(PATH, max_seed_train_test_split=5):
     ode_list = []
     subdir = os.listdir(PATH + "/ode/")
@@ -221,7 +222,9 @@ def table_testset_error(
         [],
     )
     for i in range(1, nb_runs + 1):
-        ts, ys = load_test_data(datasetname, dataset_saving_path, seed_train_test_split=i)
+        ts, ys = load_test_data(
+            datasetname, dataset_saving_path, seed_train_test_split=i
+        )
 
         node = NODE(in_size, out_size, width_size, depth)
         node = node.to(device)

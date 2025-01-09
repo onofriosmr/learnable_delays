@@ -15,5 +15,5 @@ from .results_processing import (
     associate_split_idx_with_path as associate_split_idx_with_path,
     evaluate_test_set as evaluate_test_set,
     load_all_tested_model as load_all_tested_model,
-    table_testset_error as table_testset_error
+    table_testset_error as table_testset_error,
 )
