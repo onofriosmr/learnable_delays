@@ -6,6 +6,10 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 from torchdde import RK4
+import diffrax
+
+import jax.random as jr
+import jax.numpy as jnp
 
 from learnable_delays.models.models import (
     ANODE,
@@ -75,8 +79,10 @@ if __name__ == "__main__":
         1000000,
         1,
         args.patience,
-    )
+    )    
     in_size, out_size, width_size, depth = ys.shape[-1], ys.shape[-1], 32, 4
+    lr_init, lr_final, solver = lr, lr / 10, RK4()
+    save_every = 500
 
     if args.model == "dde":
         print("TRAINNING DDE")
@@ -90,10 +96,10 @@ if __name__ == "__main__":
 
         trainer = DDETrainer(
             model,
-            lr_init=lr,
-            lr_final=lr / 10,
+            lr_init=lr_init,
+            lr_final=lr_final,
             saving_path=args.train_saving_path,
-            solver=RK4(),
+            solver=solver,
             discretize_then_optimize=discretize_then_optimize,
         )
 
@@ -142,7 +148,7 @@ if __name__ == "__main__":
             max_epochs=max_epochs,
             validate_every=validate_every,
             patience=patience,
-            save_figure_every=500,
+            save_figure_every=save_every,
         )
 
     if args.model == "anode":
@@ -157,10 +163,10 @@ if __name__ == "__main__":
         )
         trainer = ANODETrainer(
             model,
-            lr_init=lr,
-            lr_final=lr / 10,
+            lr_init=lr_init,
+            lr_final=lr_final,
             saving_path=args.train_saving_path,
-            solver=RK4(),
+            solver=solver,
             discretize_then_optimize=discretize_then_optimize,
         )
 
@@ -204,7 +210,7 @@ if __name__ == "__main__":
             max_epochs=max_epochs,
             validate_every=validate_every,
             patience=patience,
-            save_figure_every=500,
+            save_figure_every=save_every,
         )
 
     if args.model == "lstm":
@@ -214,7 +220,7 @@ if __name__ == "__main__":
         model = model.to(device)
 
         trainer = LSTMTrainer(
-            model, lr_init=lr, lr_final=lr / 10, saving_path=args.train_saving_path
+            model, lr_init=lr_init, lr_final=lr_final, saving_path=args.train_saving_path
         )
 
         dic_data = {
@@ -259,7 +265,7 @@ if __name__ == "__main__":
             max_epochs=max_epochs,
             validate_every=validate_every,
             patience=patience,
-            save_figure_every=500,
+            save_figure_every=save_every,
         )
 
     if args.model == "ode":
@@ -270,11 +276,11 @@ if __name__ == "__main__":
 
         trainer = ODETrainer(
             model,
-            lr_init=lr,
-            lr_final=lr / 10,
+            lr_init=lr_init,
+            lr_final=lr_final,
             saving_path=args.train_saving_path,
             discretize_then_optimize=discretize_then_optimize,
-            solver=RK4(),
+            solver=solver,
         )
 
         dic_data = {
@@ -317,17 +323,38 @@ if __name__ == "__main__":
             max_epochs=max_epochs,
             validate_every=validate_every,
             patience=patience,
-            save_figure_every=500,
+            save_figure_every=save_every,
         )
 
     if args.model == "latent_ode":
         print("TRAINNING LATENT ODE")
+        
+        ys_jnp = jnp.array(ys.cpu().numpy())
+        ts_jnp = jnp.stack([jnp.array(ts.cpu().numpy()) for i in range(ys_jnp.shape[0])])
 
-        model = LatentODE(ys.shape[-1], 32, 16, width_size, depth)
-        model = model.to(device)
+        ts = ts_jnp[train_idx]
+        ts_test = ts[test_idx]
+        ys = ys_jnp[train_idx]
+        ys_test = ys_jnp[test_idx]
+
+
+        key = jr.PRNGKey(args.seed)
+        data_key, model_key, loader_key, train_key, sample_key = jr.split(key, 5)
+        
+        in_size, out_size, width_size, depth = ys.shape[-1], ys.shape[-1], 16, 3
+        hidden_size, latent_size = 16, 16
+        
+        model = LatentODE(
+            data_size=in_size,
+            hidden_size=hidden_size,
+            latent_size=latent_size,
+            width_size=width_size,
+            depth=depth,
+            key=model_key,
+        )
 
         trainer = LatentODETrainer(
-            model, lr_init=lr, lr_final=lr / 10, saving_path=args.train_saving_path
+            model, lr_init=lr_init, lr_final=lr_final, solver=diffrax.Dopri5(), saving_path=args.train_saving_path
         )
 
         dic_data = {
@@ -344,9 +371,7 @@ if __name__ == "__main__":
                 "lr_final": trainer.lr_final,
                 "max_epochs": max_epochs,
                 "ode_model_name": model.__class__.__name__,
-                "nb_parameters ": sum(p.numel() for p in model.parameters()),
                 "ode_model_structure": str(model).split("\n"),
-                "optimizer_state_dict": trainer.optimizers.state_dict(),
             }
         }
 
@@ -356,7 +381,7 @@ if __name__ == "__main__":
             json.dump([dic_data], file)
 
         for i in range(ys.shape[0]):
-            plt.plot(ys[i].cpu().detach().numpy(), label="Truth")
+            plt.plot(ys[i], label="Truth")
         plt.savefig(
             args.train_saving_path + "/latent_ode/training_data.png",
             bbox_inches="tight",
@@ -366,11 +391,13 @@ if __name__ == "__main__":
 
         trainer.train(
             ts,
-            train_loader,
-            val_loader,
+            ts_test,
+            ys,
+            ys_test,
+            train_key,
             init_ts_length=init_ts_length,
             max_epochs=max_epochs,
             validate_every=validate_every,
             patience=patience,
-            save_figure_every=1,
+            save_figure_every=save_every,
         )

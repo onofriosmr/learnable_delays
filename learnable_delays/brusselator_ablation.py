@@ -66,6 +66,8 @@ if __name__ == "__main__":
         args.patience,
     )
     in_size, out_size, width_size, depth = ys.shape[-1], ys.shape[-1], 32, 4
+    lr_init, lr_final, solver = lr, lr / 10, RK4()
+    save_every = 500
 
     print("TRAINNING DDE")
     nb_delay, fixed_delays = args.delays, args.fixed_delays
@@ -87,10 +89,10 @@ if __name__ == "__main__":
 
     trainer = DDETrainer(
         model,
-        lr_init=lr,
-        lr_final=lr / 10,
+        lr_init=lr_init,
+        lr_final=lr_final,
         saving_path=args.train_saving_path,
-        solver=RK4(),
+        solver=solver,
         discretize_then_optimize=discretize_then_optimize,
     )
 
@@ -138,5 +140,5 @@ if __name__ == "__main__":
         max_epochs=max_epochs,
         validate_every=validate_every,
         patience=patience,
-        save_figure_every=5,
+        save_figure_every=save_every,
     )

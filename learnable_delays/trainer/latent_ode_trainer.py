@@ -40,7 +40,7 @@ class LatentODETrainer(BaseTrainer):
         solver=diffrax.Euler(),
         create_dir=True,
     ):
-        super().__init__(model, lr_init, lr_final, saving_path)
+        super().__init__(model, lr_init, lr_final, True, saving_path, jnp.mean)
         self.saving_path = saving_path + "/latent_ode"
         self.solver = solver
         self.current_lr = lr_init
@@ -54,6 +54,12 @@ class LatentODETrainer(BaseTrainer):
         os.makedirs(self.saving_path, exist_ok=True)
         os.makedirs(self.saving_path + "/training")
         os.makedirs(self.saving_path + "/saved_data")
+
+    def evaluate(self):
+        pass
+
+    def validate(self):
+        pass
 
     def train(
         self,
@@ -70,7 +76,7 @@ class LatentODETrainer(BaseTrainer):
         save_figure_every=50,
     ):
 
-        data_key, model_key, loader_key, train_key, sample_key = jr.split(key, 5)
+        loader_key, train_key, sample_key = jr.split(key, 3)
 
         lr_multiplier = jnp.exp(
             jnp.log(self.lr_final / self.lr_init) / (ts.shape[0] + 1 - init_ts_length)

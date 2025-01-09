@@ -46,28 +46,28 @@ def plot_random_samples(
             anode_pred[0],
             anode_pred[1][idx].cpu().detach().numpy(),
             "--",
-            label="ANODE ",
+            label="ANODE",
             linewidth=5.0,
         )
         axes[i].plot(
             dde_pred[0],
             dde_pred[1][idx].cpu().detach().numpy(),
             "--",
-            label="DDE ",
+            label="DDE",
             linewidth=5.0,
         )
         axes[i].plot(
             ode_pred[0],
             ode_pred[1][idx].cpu().detach().numpy(),
             "--",
-            label="ODE ",
+            label="ODE",
             linewidth=5.0,
         )
         axes[i].plot(
             lstm_pred[0],
             lstm_pred[1][idx].cpu().detach().numpy(),
             "--",
-            label="LSTM ",
+            label="LSTM",
             linewidth=5.0,
         )
         axes[i].plot(

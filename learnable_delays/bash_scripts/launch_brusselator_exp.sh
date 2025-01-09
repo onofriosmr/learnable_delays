@@ -55,7 +55,7 @@ INIT_TS_LENGTH=120
 PATIENCE=20
 LR=0.001
 DELAYS=2
-MODEL="lstm"
+MODEL="latent_ode"
 FIXED_DELAYS="false" # either true or false
 SEED=$((RANDOM % 10000 + 1))
 
