@@ -54,7 +54,7 @@ if __name__ == "__main__":
     ys, ts = torch.load(
         args.dataset_saving_path + "/ys.pt", weights_only=True
     ), torch.load(args.dataset_saving_path + "/ts.pt", weights_only=True)
-    ys = ys.to(torch.float32)
+    ys, ts = ys.to(torch.float32), ts.to(torch.float32)
     ys, ts = ys.to(device), ts.to(device)
     print("ys.shape, ts.shape", ys.shape, ts.shape)
 

@@ -28,12 +28,12 @@ python "${SCRIPT_DIR}/../data_generation/data_generator.py" \
     --dataset_saving_path="${DATASET_SAVE_DIR}" \
     --dataset="brusselator"
 
-# Generate KS dataset
-python "${SCRIPT_DIR}/../data_generation/data_generator.py" \
-    --dataset_saving_path="${DATASET_SAVE_DIR}" \
-    --dataset="ks"
-
 # Generate Cavity system dataset
 python "${SCRIPT_DIR}/../data_generation/data_generator.py" \
     --dataset_saving_path="${DATASET_SAVE_DIR}" \
     --dataset="cavity"
+
+# Generate KS dataset
+python "${SCRIPT_DIR}/../data_generation/data_generator.py" \
+    --dataset_saving_path="${DATASET_SAVE_DIR}" \
+    --dataset="ks"
