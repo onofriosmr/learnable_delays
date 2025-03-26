@@ -28,6 +28,7 @@ class ANODETrainer(BaseTrainer):
         )
         self.saving_path = saving_path + "/anode"
         self.solver = solver
+        self.lr_init = lr_init
         self.optimizers = torch.optim.Adam(
             self.model.parameters(), lr=lr_init, weight_decay=wd, fused=True
         )
@@ -50,10 +51,11 @@ class ANODETrainer(BaseTrainer):
         validate_every=1,
         save_figure_every=50,
     ):
-        lr_multiplier = torch.exp(
-            torch.log(torch.tensor(self.lr_final / self.lr_init))
-            / (ts.shape[0] + 1 - init_ts_length)
-        )
+        # lr_multiplier = torch.exp(
+        #     torch.log(torch.tensor(self.lr_final / self.lr_init))
+        #     / (ts.shape[0] + 1 - init_ts_length)
+        # )
+        scheduler = torch.optim.lr_scheduler.OneCycleLR(self.optimizers, self.lr_init, epochs=max_epochs, steps_per_epoch=len(train_loader))
         losses, eval_losses, length_traj = (
             [],
             torch.Tensor(),
@@ -75,6 +77,7 @@ class ANODETrainer(BaseTrainer):
                 loss = self.loss_func(ret, ys)
                 loss.backward()
                 self.optimizers.step()
+                scheduler.step()
                 if epoch % save_figure_every == 0 or epoch == max_epochs - 1:
                     print(
                         "Epoch : {}, Step {}/{}, Length {}, Loss : {:.3e}, Time {}".format(
@@ -139,8 +142,8 @@ class ANODETrainer(BaseTrainer):
                 init_ts_length += 1
                 best_val_counter = 0
                 best_val_loss = torch.inf
-                for g in self.optimizers.param_groups:
-                    g["lr"] -= (1 - lr_multiplier) * g["lr"]
+                # for g in self.optimizers.param_groups:
+                #     g["lr"] -= (1 - lr_multiplier) * g["lr"]
 
                 torch.save(
                     losses,

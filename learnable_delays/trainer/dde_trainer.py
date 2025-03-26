@@ -8,9 +8,8 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from torchdde import integrate, Euler, TorchLinearInterpolator
+from torchdde import integrate, Euler, TorchLinearInterpolator, AdaptiveStepSizeController
 from .base_trainer import BaseTrainer
-
 
 class DDETrainer(BaseTrainer):
     def __init__(
@@ -51,6 +50,8 @@ class DDETrainer(BaseTrainer):
             fused=True,
         )
         self.solver = solver
+        self.lr_init = lr_init
+
         if create_dir:
             self.create_directories()
 
@@ -59,6 +60,7 @@ class DDETrainer(BaseTrainer):
         os.makedirs(self.saving_path + "/training")
         os.makedirs(self.saving_path + "/delays_evolution")
         os.makedirs(self.saving_path + "/saved_data")
+
 
     def train(
         self,
@@ -72,10 +74,12 @@ class DDETrainer(BaseTrainer):
         validate_every=1,
         save_figure_every=50,
     ):
-        lr_multiplier = torch.exp(
-            torch.log(torch.tensor(self.lr_final / self.lr_init))
-            / (ts.shape[0] + 1 - init_ts_length)
-        )
+        # lr_multiplier = torch.exp(
+        #     torch.log(torch.tensor(self.lr_final / self.lr_init))
+        #     / (ts.shape[0] + 1 - init_ts_length)
+        # )
+        # scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(self.optimizers, T_0=max_epochs//3, eta_min=self.lr_init/20)
+        scheduler = torch.optim.lr_scheduler.OneCycleLR(self.optimizers, self.lr_init, epochs=max_epochs, steps_per_epoch=len(train_loader))
         losses, eval_losses, delay_values, length_traj, lr_evol = (
             [],
             torch.Tensor(),
@@ -99,7 +103,14 @@ class DDETrainer(BaseTrainer):
 
                 loss = self.loss_func(ret, ys)
                 loss.backward()
+                if fixed_delays == "false" :
+                    pass
+                    # delay_params = [p for name, p in self.model.named_parameters() if 'delay' in name]
+                    # torch.nn.utils.clip_grad_norm_(delay_params, 0.01)
+                    # torch.nn.utils.clip_grad_value_(delay_params, 1.0 / (len(train_loader)))
+                # scheduler.step(epoch + p / len(train_loader))
                 self.optimizers.step()
+                scheduler.step()
                 try:
                     self.clamp_delays(ts)
                 except:
@@ -115,16 +126,17 @@ class DDETrainer(BaseTrainer):
                             loss.item(),
                             [d.item() for d in self.model.delays],
                             time.time() - t,
-                            self.optimizers.param_groups[0]["lr"],
+                            scheduler.get_last_lr(),
                         )
                     )
                 tmp_loss.append(loss.item())
                 delay_values.append(self.model.delays.clone().detach())
-                lr_evol.append(
-                    self.optimizers.param_groups[-1]["lr"].item()
-                    if type(self.optimizers.param_groups[-1]["lr"]) == torch.Tensor
-                    else self.optimizers.param_groups[-1]["lr"]
-                )
+                lr_evol.append(scheduler.get_last_lr())
+                # lr_evol.append(
+                #     self.optimizers.param_groups[-1]["lr"].item()
+                #     if type(self.optimizers.param_groups[-1]["lr"]) == torch.Tensor
+                #     else self.optimizers.param_groups[-1]["lr"]
+                # )
                 ### Visualization ###
                 if epoch % save_figure_every == 0 or epoch == max_epochs - 1:
                     k = np.random.randint(0, data.shape[0])
@@ -187,8 +199,8 @@ class DDETrainer(BaseTrainer):
                 init_ts_length += 1
                 best_val_counter = 0
                 best_val_loss = torch.inf
-                for g in self.optimizers.param_groups:
-                    g["lr"] -= (1 - lr_multiplier) * g["lr"]
+                # for g in self.optimizers.param_groups:
+                #     g["lr"] -= (1 - lr_multiplier) * g["lr"]
 
                 torch.save(
                     losses,
@@ -257,6 +269,7 @@ class DDETrainer(BaseTrainer):
         )
         history_interpolator = TorchLinearInterpolator(ts_history_train, ys_history)
         history_function = lambda t: history_interpolator(t)
+        controller = AdaptiveStepSizeController(rtol=1e-7, atol=1e-9)
         ret = integrate(
             self.model,
             self.solver,
@@ -267,6 +280,7 @@ class DDETrainer(BaseTrainer):
             None,
             dt0=ts_train[1] - ts_train[0],
             delays=self.model.delays,
+            stepsize_controller=controller,
             discretize_then_optimize=self.discretize_then_optimize,
         )
         return ts_train, ret, ys
