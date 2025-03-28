@@ -1,4 +1,5 @@
 from learnable_delays.data_generation.dynamical_systems import brusellator, ks
+from sklearn.preprocessing import MinMaxScaler
 import numpy as np
 import argparse
 import torch
@@ -7,28 +8,26 @@ import json
 import os
 
 
-def check_split_indices(ys, saving_path, nb_split_indices):
-    for i in range(1, nb_split_indices + 1):
-        if not os.path.exists(saving_path + f"/train_indices_{i}.npy"):
-            train_len, val_len = int(ys.shape[0] * 0.7), int(ys.shape[0] * 0.8)
-            indices = np.arange(ys.shape[0])
-            np.random.shuffle(indices)
-            train_indices, val_indices, test_indices = (
-                indices[:train_len],
-                indices[train_len:val_len],
-                indices[val_len:],
-            )
-            np.save(saving_path + f"/train_indices_{i}.npy", train_indices)
-            np.save(saving_path + f"/val_indices_{i}.npy", val_indices)
-            np.save(saving_path + f"/test_indices_{i}.npy", test_indices)
-        else:
-            print(f"Already exist file : saving_path" + f"/train_indices_{i}.npy")
+def check_split_indices(ys, saving_path):
+    if not os.path.exists(saving_path + f"/train_indices.npy"):
+        train_len, val_len = int(ys.shape[0] * 0.7), int(ys.shape[0] * 0.8)
+        indices = np.arange(ys.shape[0])
+        np.random.shuffle(indices)
+        train_indices, val_indices, test_indices = (
+            indices[:train_len],
+            indices[train_len:val_len],
+            indices[val_len:],
+        )
+        np.save(saving_path + f"/train_indices.npy", train_indices)
+        np.save(saving_path + f"/val_indices.npy", val_indices)
+        np.save(saving_path + f"/test_indices.npy", test_indices)
+    else:
+        print(f"Already exist file : saving_path" + f"/train_indices.npy")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generating dataset")
-    parser.add_argument("--data_seed", type=int, default=np.random.randint(0, 1000))
-    parser.add_argument("--nb_split_indices", type=int, default=5)
+    parser.add_argument("--gen_seed", type=int, default=1)
     parser.add_argument(
         "--dataset",
         choices=["brusselator", "cavity", "ks"],
@@ -39,14 +38,17 @@ if __name__ == "__main__":
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     saving_path = args.dataset_saving_path + args.dataset
     os.makedirs(saving_path, exist_ok=True)
-
+    
+    torch.manual_seed(args.gen_seed)
+    np.random.seed(args.gen_seed)
+    
     if args.dataset == "brusselator":
         if any(file.endswith("ys.pt") for file in os.listdir(saving_path)):
             print(f"Already exist file : {saving_path}" + "/ys.pt")
             pass
         else:
-            dataset_size = 1024
-            ts = torch.linspace(0, 25, 501)
+            dataset_size = 1024 + 128 + 256
+            ts = torch.linspace(0, 19, 381)
             y0 = np.random.uniform(0.0, 2.0, (dataset_size, 2))
             y0[:, 1] = 0.0
 
@@ -56,7 +58,7 @@ if __name__ == "__main__":
             ys, ts = ys.to(device), ts.to(device)
 
             dic_data = {
-                "data_seed": args.data_seed,
+                "data_segen_seeded": args.gen_seed,
                 "input_shape": ys.shape[1:],
                 "dataset_size": dataset_size,
                 "t0": float(ts[0]),
@@ -73,15 +75,15 @@ if __name__ == "__main__":
                 json.dump([dic_data], file)
 
         ys = torch.load(saving_path + "/ys.pt", weights_only=True)
-        check_split_indices(ys, saving_path, args.nb_split_indices)
-        print(f"Finished generating Brusselator dataset with {args.nb_split_indices}")
+        check_split_indices(ys, saving_path)
+        print(f"Finished generating Brusselator dataset")
 
     if args.dataset == "ks":
         if any(file.endswith("ys.pt") for file in os.listdir(saving_path)):
             print(f"Already exist file : {saving_path}" + "/ys.pt")
             pass
         else:
-            dataset_size = 2048
+            dataset_size = 2048 + 128 + 256
             ts = torch.linspace(0, 70, 701)
             ys = ks(dataset_size, ts)
             ys = ys.to(torch.float32)
@@ -91,7 +93,7 @@ if __name__ == "__main__":
             ys, ts = ys.to(device), ts.to(device)
 
             dic_data = {
-                "data_seed": args.data_seed,
+                "gen_seed": args.gen_seed,
                 "input_shape": ys.shape[1:],
                 "dataset_size": dataset_size,
                 "t0": float(ts[0]),
@@ -108,8 +110,8 @@ if __name__ == "__main__":
                 json.dump([dic_data], file)
 
         ys = torch.load(saving_path + "/ys.pt", weights_only=True)
-        check_split_indices(ys, saving_path, args.nb_split_indices)
-        print(f"Finished generating KS dataset with {args.nb_split_indices}")
+        check_split_indices(ys, saving_path)
+        print(f"Finished generating KS dataset")
 
     if args.dataset == "cavity":
         if any(file.endswith("ys.pt") for file in os.listdir(saving_path)):
@@ -122,16 +124,18 @@ if __name__ == "__main__":
             )
             saving_path = args.dataset_saving_path + args.dataset
             mat = scipy.io.loadmat(load_path + "cavity_data/" + filename)
-            velocity = mat["vv"][0]
-            ts = mat["tt"][0]
+            velocity = mat["vv"][0][1:]
+            scaler = MinMaxScaler()
+            scaler.fit(velocity.reshape(-1, 1))
+            velocity = scaler.transform(velocity.reshape(-1, 1))
+            ts = mat["tt"][0][:-1]
             idx = np.where(ts > 0.2)[0][0]
+            
             data = [
-                velocity[idx * i + 1 : idx * i + idx + 1]
+                velocity[idx * i + 1 : idx * (i + 1) + 1]
                 for i in range(int(velocity.shape[0] / idx))
             ]
-
             data = np.stack(data, axis=0)
-            data = data[..., None]
 
             ts = np.linspace(0, 33.8, 338)
             assert ts.shape[0] == data.shape[1]
@@ -144,7 +148,7 @@ if __name__ == "__main__":
             torch.save(ts, saving_path + "/ts.pt")
 
             dic_data = {
-                "data_seed": args.data_seed,
+                "gen_seed": args.gen_seed,
                 "input_shape": ys.shape[1:],
                 "dataset_size": ys.shape[0],
                 "t0": float(ts[0]),
@@ -153,5 +157,5 @@ if __name__ == "__main__":
             }
 
         ys = torch.load(saving_path + "/ys.pt", weights_only=True)
-        check_split_indices(ys, saving_path, args.nb_split_indices)
-        print(f"Finished processing cavity dataset with {args.nb_split_indices}")
+        check_split_indices(ys, saving_path)
+        print(f"Finished processing cavity dataset")
