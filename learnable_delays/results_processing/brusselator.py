@@ -22,15 +22,15 @@ from learnable_delays.results_processing.misc import (
 
 def plot_random_samples(
     dde_pred=None,
+    dde_pred_fixed=None,
     ode_pred=None,
     lstm_pred=None,
     anode_pred=None,
-    latent_ode_pred=None,
     nb_subplots=2,
 ):
     font = {"size": 25}
     plt.rc("font", **font)
-    labels = ["truth", "anode", "dde", "ode", "lstm"]
+    labels = ["truth", "anode", "dde", "dde_fixed", "ode", "lstm"]
 
     fig, axes = plt.subplots(figsize=(12, 6), nrows=1, ncols=nb_subplots)
     for i in range(nb_subplots):
@@ -54,6 +54,13 @@ def plot_random_samples(
             dde_pred[1][idx].cpu().detach().numpy(),
             "--",
             label="DDE",
+            linewidth=5.0,
+        )
+        axes[i].plot(
+            dde_pred_fixed[0],
+            dde_pred_fixed[1][idx].cpu().detach().numpy(),
+            "--",
+            label="DDE_FIXED",
             linewidth=5.0,
         )
         axes[i].plot(
@@ -87,34 +94,11 @@ def plot_random_samples(
     plt.tight_layout()
     plt.show()
 
-    # lstm_diff = torch.abs(
-    #     lstm_pred[1][idx].cpu().detach() - lstm_pred[2][idx].cpu().detach()
-    # )
-    # dde_diff = torch.abs(
-    #     dde_pred[1][idx].cpu().detach() - dde_pred[2][idx].cpu().detach()
-    # )
-
-    # plt.plot(
-    #     lstm_pred[0],
-    #     torch.cumsum(lstm_diff, dim=0),
-    #     label="LSTM diff abs cumsum",
-    #     linewidth=5.0,
-    # )
-
-    # plt.plot(
-    #     dde_pred[0],
-    #     torch.cumsum(dde_diff, dim=0),
-    #     label="DDE diff abs",
-    #     linewidth=5.0,
-    # )
-    # plt.legend()
-    # plt.show()
-    # plt.close()
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Running node experiments")
     parser.add_argument("--ndde_saved_model_path", type=str)
+    parser.add_argument("--ndde_fixed_saved_model_path", type=str)
     parser.add_argument("--node_saved_model_path", type=str)
     parser.add_argument("--anode_saved_model_path", type=str)
     parser.add_argument("--lstm_saved_model_path", type=str)
@@ -124,6 +108,7 @@ if __name__ == "__main__":
     device = "cpu"
     dataset_saving_path = args.dataset_saving_path
     ndde_saved_model_path = args.ndde_saved_model_path
+    ndde_fixed_saved_model_path = args.ndde_fixed_saved_model_path
     node_saved_model_path = args.node_saved_model_path
     anode_saved_model_path = args.anode_saved_model_path
     lstm_saved_model_path = args.lstm_saved_model_path
@@ -156,11 +141,12 @@ if __name__ == "__main__":
     ########################################################
     ############## TEST MSE LOSS FOR MODELS ################
     ########################################################
-    test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm = (
+    test_loss_ode, test_loss_anode, test_loss_dde, test_loss_dde_fixed, test_loss_lstm = (
         table_testset_error(
             "brusselator",
             dataset_saving_path,
             ndde_saved_model_path,
+            ndde_fixed_saved_model_path,
             node_saved_model_path,
             anode_saved_model_path,
             lstm_saved_model_path,
@@ -174,15 +160,13 @@ if __name__ == "__main__":
         )
     )
 
-    a, b, c, d = get_confidence_interval(
-        test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm
-    )
-
+    
     print("Confidence interval for test loss ...")
-    print(f"NDDE : {a}")
-    print(f"ANODE : {b}")
-    print(f"NODE : {c}")
-    print(f"LSTM : {d}")
+    for name, interval in zip(["NODE", "ANODE", "NDDE", "NDDE_FIXED", "LSTM"], get_confidence_interval(
+        test_loss_ode, test_loss_anode, test_loss_dde, test_loss_dde_fixed, test_loss_lstm
+    )):
+        print(f"{name} : {interval}")
+   
     ########################################################
     ######## LOADING MODELS FOR SAMPLING PREDICTION ########
     ########################################################
@@ -206,8 +190,9 @@ if __name__ == "__main__":
     # )
  
     
-    ndde, anode, node, gru = load_all_tested_model(
+    ndde, ndde_fixed, anode, node, gru = load_all_tested_model(
         ndde_saved_model_path,
+        ndde_fixed_saved_model_path,
         node_saved_model_path,
         anode_saved_model_path,
         lstm_saved_model_path,
@@ -236,105 +221,122 @@ if __name__ == "__main__":
     ################## EVALUATING TESTSET ##################
     ########################################################
 
-    dde_pred, ode_pred, anode_pred, lstm_pred = evaluate_test_set(
-        ndde, node, anode, gru, ts, ys, history_given
+    dde_pred, dde_pred_fixed, ode_pred, anode_pred, lstm_pred = evaluate_test_set(
+        ndde, ndde_fixed, node, anode, gru, ts, ys, history_given
     )
 
+    for i in range(5):
+        plt.plot(dde_pred_fixed[0], dde_pred_fixed[1][i].cpu().detach().numpy(), label="DDE_FIXED")
+        plt.plot(dde_pred_fixed[0], dde_pred_fixed[2][i].cpu().detach().numpy(), label="gt")
+
+        plt.plot(dde_pred[0], dde_pred[1][i].cpu().detach().numpy(), "--", label="DDE")
+        plt.plot(dde_pred[0], dde_pred[2][i].cpu().detach().numpy(),  "--", label="gt")
+
+        plt.legend()
+        plt.show()
     ########################################################
     ################ PLOTTING TESTSET SAMPLES ##############
     ########################################################
 
     for i in range(5):
-        plot_random_samples(dde_pred, ode_pred, lstm_pred, anode_pred)
+        plot_random_samples(dde_pred, dde_pred_fixed, ode_pred, lstm_pred, anode_pred)
 
     ########################################################
     ################ LONG TERM PREDICTIONS #################
     ########################################################
 
-    
-    with torch.no_grad():
-        from learnable_delays.data_generation.dynamical_systems import brusellator
+    # with torch.no_grad():
+    #     from learnable_delays.data_generation.dynamical_systems import brusellator
 
-        rdx_idx = np.random.randint(0, ys.shape[0])
-        y0 = ys[rdx_idx, 0]
-        y0 = torch.hstack([y0, torch.zeros_like(y0)])[None, ...]
+    #     rdx_idx = np.random.randint(0, ys.shape[0])
+    #     y0 = ys[rdx_idx, 0]
+    #     y0 = torch.hstack([y0, torch.zeros_like(y0)])[None, ...]
 
-        ## Long term predictions for brusselator
-        t0, t1, dt = 0, 5*19, ts[1] - ts[0]
-        ts_long = torch.linspace(t0, t1, int((t1 - t0) / dt))
-        ys_long = brusellator(y0, ts_long, args=(1.0, 3.0))
-        ys_long = ys_long.to(torch.float32)
-        ys_long = ys_long[..., 0][..., None]
+    #     ## Long term predictions for brusselator
+    #     t0, t1, dt = 0, 5*19, ts[1] - ts[0]
+    #     ts_long = torch.linspace(t0, t1, int((t1 - t0) / dt))
+    #     ys_long = brusellator(y0, ts_long, args=(1.0, 3.0))
+    #     ys_long = ys_long.to(torch.float32)
+    #     ys_long = ys_long[..., 0][..., None]
 
-        dde_pred, ode_pred, anode_pred, lstm_pred = evaluate_test_set(
-            ndde, node, anode, gru, ts_long, ys_long, history_given
-        )
+    #     dde_pred, dde_pred_fixed, ode_pred, anode_pred, lstm_pred = evaluate_test_set(
+    #         ndde, ndde_fixed, node, anode, gru, ts_long, ys_long, history_given
+    #     )
 
-        plot_random_samples(
-            dde_pred,
-            ode_pred,
-            lstm_pred,
-            anode_pred,
-            nb_subplots=2,
-        )
+    #     plot_random_samples(
+    #         dde_pred,
+    #         dde_pred_fixed,
+    #         ode_pred,
+    #         lstm_pred,
+    #         anode_pred,
+    #         nb_subplots=2,
+    #     )
 
-        grad_dde_pred = torch.gradient(dde_pred[1][0], dim=0)[0].detach().numpy()
-        grad_ode_pred = torch.gradient(ode_pred[1][0], dim=0)[0].detach().numpy()
-        grad_anode_pred = torch.gradient(anode_pred[1][0], dim=0)[0].detach().numpy()
-        grad_lstm_pred = torch.gradient(lstm_pred[1][0], dim=0)[0].detach().numpy()
-        # grad_latent_ode_pred = (
-        #     torch.gradient(latent_ode_pred[1][0], dim=0)[0].detach().numpy()
-        # )
-        grad_ys_long = torch.gradient(ys_long[0], dim=0)[0].detach().numpy()
+    #     grad_dde_pred = torch.gradient(dde_pred[1][0], dim=0)[0].detach().numpy()
+    #     grad_dde_pred_fixed = torch.gradient(dde_pred_fixed[1][0], dim=0)[0].detach().numpy()
+    #     grad_ode_pred = torch.gradient(ode_pred[1][0], dim=0)[0].detach().numpy()
+    #     grad_anode_pred = torch.gradient(anode_pred[1][0], dim=0)[0].detach().numpy()
+    #     grad_lstm_pred = torch.gradient(lstm_pred[1][0], dim=0)[0].detach().numpy()
+    #     # grad_latent_ode_pred = (
+    #     #     torch.gradient(latent_ode_pred[1][0], dim=0)[0].detach().numpy()
+    #     # )
+    #     grad_ys_long = torch.gradient(ys_long[0], dim=0)[0].detach().numpy()
 
-        font = {"size": 25}
-        plt.rc("font", **font)
+    #     font = {"size": 25}
+    #     plt.rc("font", **font)
 
-        # Create a large figure
-        plt.figure(figsize=(15, 10))
-        plt.plot(grad_ys_long, ys_long[0], label="TRUTH", linewidth=5.0)
-        plt.plot(
-            grad_anode_pred,
-            anode_pred[1][0].detach().numpy(),
-            "--",
-            label="ANODE",
-            linewidth=5.0,
-        )
-        plt.plot(
-            grad_dde_pred,
-            dde_pred[1][0].detach().numpy(),
-            "--",
-            label="DDE",
-            linewidth=5.0,
-        )
-        plt.plot(
-            grad_ode_pred,
-            ode_pred[1][0].detach().numpy(),
-            "--",
-            label="ODE",
-            linewidth=5.0,
-        )
-        plt.plot(
-            grad_lstm_pred,
-            lstm_pred[1][0].detach().numpy(),
-            "--",
-            label="LSTM",
-            linewidth=5.0,
-        )
-        # plt.plot(
-        #     grad_latent_ode_pred,
-        #     latent_ode_pred[1][0].detach().numpy(),
-        #     "--",
-        #     label="LATENT_ODE",
-        #     linewidth=5.0,
-        # )
-        plt.legend()
-        plt.xlim(-0.2, 0.5)  
-        plt.ylim(0.0, 4.0)  
-        plt.xlabel("y(t)")
-        plt.ylabel("y'(t)")
-        plt.tight_layout()
-        plt.savefig("phase_space_brusselator_long_predictions.png")
-        plt.close()
+    #     # Create a large figure
+    #     plt.figure(figsize=(15, 10))
+    #     plt.plot(grad_ys_long, ys_long[0], label="TRUTH", linewidth=5.0)
+    #     plt.plot(
+    #         grad_anode_pred,
+    #         anode_pred[1][0].detach().numpy(),
+    #         "--",
+    #         label="ANODE",
+    #         linewidth=5.0,
+    #     )
+    #     plt.plot(
+    #         grad_dde_pred,
+    #         dde_pred[1][0].detach().numpy(),
+    #         "--",
+    #         label="DDE",
+    #         linewidth=5.0,
+    #     )
+    #     plt.plot(
+    #         grad_dde_pred_fixed,
+    #         dde_pred_fixed[1][0].detach().numpy(),
+    #         "--",
+    #         label="DDE_FIXED",
+    #         linewidth=5.0,
+    #     )
+    #     plt.plot(
+    #         grad_ode_pred,
+    #         ode_pred[1][0].detach().numpy(),
+    #         "--",
+    #         label="ODE",
+    #         linewidth=5.0,
+    #     )
+    #     plt.plot(
+    #         grad_lstm_pred,
+    #         lstm_pred[1][0].detach().numpy(),
+    #         "--",
+    #         label="LSTM",
+    #         linewidth=5.0,
+    #     )
+    #     # plt.plot(
+    #     #     grad_latent_ode_pred,
+    #     #     latent_ode_pred[1][0].detach().numpy(),
+    #     #     "--",
+    #     #     label="LATENT_ODE",
+    #     #     linewidth=5.0,
+    #     # )
+    #     plt.legend()
+    #     plt.xlim(-0.2, 0.5)  
+    #     plt.ylim(0.0, 4.0)  
+    #     plt.xlabel("y(t)")
+    #     plt.ylabel("y'(t)")
+    #     plt.tight_layout()
+    #     plt.savefig("phase_space_brusselator_long_predictions.png")
+    #     plt.close()
 
         

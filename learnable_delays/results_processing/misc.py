@@ -28,8 +28,7 @@ def load_test_data(dataset_name, base_path):
 
     ys_path = dataset_dir / "ys.pt"
     ts_path = dataset_dir / "ts.pt"
-    indices_path = dataset_dir / "test_indices.npy"
-
+    indices_path = dataset_dir / "train_indices.npy"
 
     ys_full = torch.load(ys_path, weights_only=True)
     ts_full = torch.load(ts_path, weights_only=True)
@@ -51,13 +50,19 @@ def get_number_params(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
-def evaluate_test_set(ndde, node, anode, gru, ts, ys, history_given):
+def evaluate_test_set(ndde, ndde_fixed, node, anode, gru, ts, ys, history_given):
     lstm_trainer = LSTMTrainer(gru, 1.0, 1.0, ".",  create_dir=False)
     dde_trainer = DDETrainer(ndde, 1.0, 1.0, ".", solver=Dopri5(), create_dir=False)
+    dde_trainer_fixed = DDETrainer(ndde_fixed, 1.0, 1.0, ".", solver=Dopri5(), create_dir=False)
     ode_trainer = ODETrainer(node, 1.0, 1.0, ".", solver=Dopri5(), create_dir=False)
     anode_trainer = ANODETrainer(anode, 1.0, 1.0, ".", solver=Dopri5(), create_dir=False)
 
     dde_ys_pred = dde_trainer.evaluate(
+        ts,
+        ys,
+        ts.shape[0],
+    )
+    dde_ys_pred_fixed = dde_trainer_fixed.evaluate(
         ts,
         ys,
         ts.shape[0],
@@ -74,6 +79,7 @@ def evaluate_test_set(ndde, node, anode, gru, ts, ys, history_given):
 
     return (
         dde_ys_pred,
+        dde_ys_pred_fixed,
         ode_ys_pred,
         anode_ys_pred,
         lstm_ys_pred,
@@ -87,6 +93,7 @@ def evaluate_test_set(ndde, node, anode, gru, ts, ys, history_given):
 
 def load_all_tested_model(
     ndde_saved_model_path,
+    ndde_fixed_saved_model_path,
     node_saved_model_path,
     anode_saved_model_path,
     lstm_saved_model_path,
@@ -108,7 +115,7 @@ def load_all_tested_model(
     node.load_state_dict(
             torch.load(
                 os.path.join(
-                    node_saved_model_path, node_dir[0] + "/ode/saved_data/last_model.pt",
+                    node_saved_model_path, node_dir[0] + "/ode/saved_data/best_model.pt",
                 ),
                 weights_only=True,
                 map_location=torch.device("cpu"),
@@ -125,7 +132,7 @@ def load_all_tested_model(
             torch.load(
                 os.path.join(
                     anode_saved_model_path,
-                    anode_dir[0] + "/anode/saved_data/last_model.pt",
+                    anode_dir[0] + "/anode/saved_data/best_model.pt",
 
                 ),
                 weights_only=True,
@@ -144,7 +151,7 @@ def load_all_tested_model(
                 torch.load(
                     os.path.join(
                         lstm_saved_model_path,
-                        lstm_dir[0] + "/lstm/saved_data/last_model.pt",
+                        lstm_dir[0] + "/lstm/saved_data/best_model.pt",
                     ),
                     weights_only=True,
                     map_location=torch.device("cpu"),
@@ -162,7 +169,7 @@ def load_all_tested_model(
             torch.load(
                 os.path.join(
                     ndde_saved_model_path,
-                    ndde_dir[0] + "/dde/saved_data/last_model.pt",
+                    ndde_dir[0] + "/dde/saved_data/best_model.pt",
                 ),
                 weights_only=True,
                 map_location=torch.device("cpu"),
@@ -170,13 +177,32 @@ def load_all_tested_model(
         )
     ndde.eval()
 
-    return ndde, anode, node, gru
+    ndde_fixed_dir = os.listdir(ndde_fixed_saved_model_path)
+    ndde_fixed_dir.remove("04_25_2025_12:07:47")
+    random.shuffle(ndde_fixed_dir)
+
+    ndde_fixed = NDDE(list_delays, in_size, out_size, width_size, depth)
+    ndde_fixed = ndde_fixed.to(device)
+    ndde_fixed.load_state_dict(
+            torch.load(
+                os.path.join(
+                    ndde_fixed_saved_model_path,
+                    ndde_fixed_dir[0] + "/dde/saved_data/best_model.pt",
+                ),
+                weights_only=True,
+                map_location=torch.device("cpu"),
+            )
+        )
+    ndde_fixed.eval()
+
+    return ndde, ndde_fixed, anode, node, gru
 
 
 def table_testset_error(
     datasetname: str,
     dataset_saving_path: str,
     ndde_saved_model_path: str,
+    ndde_fixed_saved_model_path: str,
     node_saved_model_path: str,
     anode_saved_model_path: str,
     lstm_saved_model_path: str,
@@ -192,7 +218,7 @@ def table_testset_error(
     lstm_num_layers: int = 10,
 ) -> Tuple[List[float], List[float], List[float], List[float]]:
     
-    test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm = [], [], [], []
+    test_loss_ode, test_loss_anode, test_loss_dde, test_loss_dde_fixed, test_loss_lstm = [], [], [], [], []
 
     # Use a consistent device object
     eval_device = torch.device(device)
@@ -220,7 +246,7 @@ def table_testset_error(
         base_model_path: str,
         model_class,
         trainer_class,
-        checkpoint_rel_path: str, # e.g., "ode/saved_data/last_model.pt"
+        checkpoint_rel_path: str, # e.g., "ode/saved_data/best_model.pt"
         model_args: list, # Arguments for model constructor
         trainer_args: list, # Arguments for trainer constructor
         evaluate_args: list, # Extra arguments for evaluate method besides ts, ys
@@ -298,7 +324,7 @@ def table_testset_error(
         base_model_path=node_saved_model_path,
         model_class=NODE,
         trainer_class=ODETrainer,
-        checkpoint_rel_path="ode/saved_data/last_model.pt", 
+        checkpoint_rel_path="ode/saved_data/best_model.pt", 
         model_args=[in_size, out_size, width_size, depth],
         trainer_args=[1.0, 1.0, "."], # Args for ODETrainer(model, ...)
         evaluate_args=[ts.shape[0]], # Extra args for evaluate(ts, ys, ...)
@@ -311,8 +337,7 @@ def table_testset_error(
         base_model_path=anode_saved_model_path,
         model_class=ANODE,
         trainer_class=ANODETrainer,
-        checkpoint_rel_path="anode/saved_data/last_model.pt",
-        # Assuming ANODE takes len(list_delays) - adjust if incorrect
+        checkpoint_rel_path="anode/saved_data/best_model.pt",
         model_args=[len(list_delays) if list_delays is not None else 0, in_size, out_size, width_size, depth],
         trainer_args=[1.0, 1.0, "."],
         evaluate_args=[ts.shape[0]],
@@ -325,11 +350,24 @@ def table_testset_error(
         base_model_path=ndde_saved_model_path,
         model_class=NDDE,
         trainer_class=DDETrainer,
-        checkpoint_rel_path="dde/saved_data/last_model.pt",
+        checkpoint_rel_path="dde/saved_data/best_model.pt",
         model_args=[list_delays.to(eval_device), in_size, out_size, width_size, depth], # Pass delays tensor
         trainer_args=[1.0, 1.0, "."],
         evaluate_args=[ts.shape[0]],
         results_list=test_loss_dde,
+    )
+
+    # --- 4. Process NDDE Models Fixed delays ---   
+    process_model_runs(
+        model_type_name="NDDE_FIXED",
+        base_model_path=ndde_fixed_saved_model_path,
+        model_class=NDDE,
+        trainer_class=DDETrainer,
+        checkpoint_rel_path="dde/saved_data/best_model.pt",
+        model_args=[list_delays.to(eval_device), in_size, out_size, width_size, depth], # Pass delays tensor
+        trainer_args=[1.0, 1.0, "."],
+        evaluate_args=[ts.shape[0]],
+        results_list=test_loss_dde_fixed,
     )
 
     # --- 5. Process LSTM/GRU Models ---
@@ -338,7 +376,7 @@ def table_testset_error(
         base_model_path=lstm_saved_model_path,
         model_class=GRUModel,
         trainer_class=LSTMTrainer,
-        checkpoint_rel_path="lstm/saved_data/last_model.pt",
+        checkpoint_rel_path="lstm/saved_data/best_model.pt",
         model_args=[in_size, lstm_hidden_size, lstm_num_layers], # Adjust if GRUModel takes different args
         trainer_args=[1.0, 1.0, "."],
         evaluate_args=[ts.shape[0], history_given],
@@ -350,6 +388,7 @@ def table_testset_error(
     print(f"NODE losses ({len(test_loss_ode)} runs): {test_loss_ode}")
     print(f"ANODE losses ({len(test_loss_anode)} runs): {test_loss_anode}")
     print(f"NDDE losses ({len(test_loss_dde)} runs): {test_loss_dde}")
+    print(f"NDDE FIXED losses ({len(test_loss_dde_fixed)} runs): {test_loss_dde_fixed}")
     print(f"LSTM/GRU losses ({len(test_loss_lstm)} runs): {test_loss_lstm}")
 
-    return test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm
+    return test_loss_ode, test_loss_anode, test_loss_dde, test_loss_dde_fixed, test_loss_lstm
