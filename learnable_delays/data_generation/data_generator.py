@@ -1,5 +1,5 @@
 from learnable_delays.data_generation.dynamical_systems import brusellator, ks
-from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import StandardScaler
 import numpy as np
 import argparse
 import torch
@@ -125,7 +125,7 @@ if __name__ == "__main__":
             saving_path = args.dataset_saving_path + args.dataset
             mat = scipy.io.loadmat(load_path + "cavity_data/" + filename)
             velocity = mat["vv"][0][1:]
-            scaler = MinMaxScaler()
+            scaler = StandardScaler()
             scaler.fit(velocity.reshape(-1, 1))
             velocity = scaler.transform(velocity.reshape(-1, 1))
             ts = mat["tt"][0][:-1]

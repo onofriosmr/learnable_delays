@@ -282,6 +282,7 @@ class DDETrainer(BaseTrainer):
             delays=self.model.delays,
             stepsize_controller=controller,
             discretize_then_optimize=self.discretize_then_optimize,
+            max_steps=10000,
         )
         return ts_train, ret, ys
 

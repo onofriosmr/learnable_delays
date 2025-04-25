@@ -4,7 +4,9 @@ import os
 import random
 import numpy as np
 import torch
-
+from pathlib import Path
+from typing import List, Tuple, Optional
+from torchdde import Dopri5
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -17,15 +19,25 @@ from learnable_delays.models import ANODE, NDDE, NODE, GRUModel
 from learnable_delays.models.latent_ode import LatentODE
 
 
-def load_test_data(dataset, path, seed_train_test_split=1):
-    dir_path = path + dataset
-    ys, ts = torch.load(os.path.join(dir_path, "ys.pt")), torch.load(
-        os.path.join(dir_path, "ts.pt")
-    )
-    test_idx = torch.load(dir_path + f"/test_indices_{seed_train_test_split}.pt")
-    ys = ys[test_idx]
-    return ts, ys
+def load_test_data(dataset_name, base_path):
+    base_dir = Path(base_path)
+    dataset_dir = base_dir / dataset_name 
 
+    if not dataset_dir.is_dir():
+        raise FileNotFoundError(f"Dataset directory not found: {dataset_dir}")
+
+    ys_path = dataset_dir / "ys.pt"
+    ts_path = dataset_dir / "ts.pt"
+    indices_path = dataset_dir / "test_indices.npy"
+
+
+    ys_full = torch.load(ys_path, weights_only=True)
+    ts_full = torch.load(ts_path, weights_only=True)
+
+    test_indices = torch.from_numpy(np.load(indices_path))
+    ys_test = ys_full[test_indices]
+
+    return ts_full, ys_test
 
 def get_confidence_interval(*args):
     tmp = []
@@ -39,83 +51,45 @@ def get_number_params(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
-def associate_split_idx_with_path(PATH, max_seed_train_test_split=5):
-    ode_list = []
-    subdir = os.listdir(PATH + "/ode/")
-    for i in range(max_seed_train_test_split):
-        f = open(os.path.join(PATH + "ode/", subdir[i] + "/ode/hyper_parameters.json"))
-        data = json.load(f)[0]["metadata"]["seed_train_test_split"]
-        ode_list.append(int(data))
-    ode_mapping = dict(zip(ode_list, subdir))
-
-    anode_list = []
-    subdir = os.listdir(PATH + "/anode/")
-    for i in range(max_seed_train_test_split):
-        f = open(
-            os.path.join(PATH + "anode/", subdir[i] + "/anode/hyper_parameters.json")
-        )
-        data = json.load(f)[0]["metadata"]["seed_train_test_split"]
-        anode_list.append(int(data))
-    anode_mapping = dict(zip(anode_list, subdir))
-
-    dde_list = []
-    subdir = os.listdir(PATH + "/dde/")
-    for i in range(max_seed_train_test_split):
-        f = open(os.path.join(PATH + "dde/", subdir[i] + "/dde/hyper_parameters.json"))
-        data = json.load(f)[0]["metadata"]["seed_train_test_split"]
-        dde_list.append(int(data))
-    dde_mapping = dict(zip(dde_list, subdir))
-
-    lstm_list = []
-    subdir = os.listdir(PATH + "/lstm/")
-    for i in range(max_seed_train_test_split):
-        f = open(
-            os.path.join(PATH + "lstm/", subdir[i] + "/lstm/hyper_parameters.json")
-        )
-        data = json.load(f)[0]["metadata"]["seed_train_test_split"]
-        lstm_list.append(int(data))
-    lstm_mapping = dict(zip(lstm_list, subdir))
-
-    return ode_mapping, anode_mapping, dde_mapping, lstm_mapping
-
-
-def evaluate_test_set(ndde, node, anode, gru, latent_ode, ts, ys, history_given):
-    lstm_trainer = LSTMTrainer(gru, 1.0, 1.0, ".", create_dir=False)
-    dde_trainer = DDETrainer(ndde, 1.0, 1.0, ".", create_dir=False)
-    ode_trainer = ODETrainer(node, 1.0, 1.0, ".", create_dir=False)
-    anode_trainer = ANODETrainer(anode, 1.0, 1.0, ".", create_dir=False)
+def evaluate_test_set(ndde, node, anode, gru, ts, ys, history_given):
+    lstm_trainer = LSTMTrainer(gru, 1.0, 1.0, ".",  create_dir=False)
+    dde_trainer = DDETrainer(ndde, 1.0, 1.0, ".", solver=Dopri5(), create_dir=False)
+    ode_trainer = ODETrainer(node, 1.0, 1.0, ".", solver=Dopri5(), create_dir=False)
+    anode_trainer = ANODETrainer(anode, 1.0, 1.0, ".", solver=Dopri5(), create_dir=False)
 
     dde_ys_pred = dde_trainer.evaluate(
         ts,
         ys,
         ts.shape[0],
-        True,
     )
-    ode_ys_pred = ode_trainer.evaluate(ts, ys, ts.shape[0], True)
+    ode_ys_pred = ode_trainer.evaluate(ts, ys, ts.shape[0])
     lstm_ys_pred = lstm_trainer.evaluate(ts, ys, ts.shape[0], history_given)
 
-    anode_ys_pred = anode_trainer.evaluate(ts, ys, ts.shape[0], True)
+    anode_ys_pred = anode_trainer.evaluate(ts, ys, ts.shape[0])
 
-    ys_jnp = jnp.array(ys.numpy())
-    ts_jnp = jnp.stack([jnp.array(ts.numpy()) for i in range(ys_jnp.shape[0])])
-    sample_keys = jr.split(sample_key, ts_jnp.shape[0])
-    ys_pred = jax.vmap(latent_ode.sample_determistic)(ts_jnp, ys_jnp, key=sample_keys)
+    # ys_jnp = jnp.array(ys.numpy())
+    # ts_jnp = jnp.stack([jnp.array(ts.numpy()) for i in range(ys_jnp.shape[0])])
+    # sample_keys = jr.split(sample_key, ts_jnp.shape[0])
+    # ys_pred = jax.vmap(latent_ode.sample_determistic)(ts_jnp, ys_jnp, key=sample_keys)
 
     return (
         dde_ys_pred,
         ode_ys_pred,
         anode_ys_pred,
         lstm_ys_pred,
-        (
-            torch.tensor(np.array(ts)),
-            torch.tensor(np.array(ys_pred)),
-            torch.tensor(np.array(ys)),
-        ),
+        # (
+        #     torch.tensor(np.array(ts)),
+        #     torch.tensor(np.array(ys_pred)),
+        #     torch.tensor(np.array(ys)),
+        # ),
     )
 
 
 def load_all_tested_model(
-    PATH,
+    ndde_saved_model_path,
+    node_saved_model_path,
+    anode_saved_model_path,
+    lstm_saved_model_path,
     list_delays,
     in_size,
     out_size,
@@ -123,247 +97,259 @@ def load_all_tested_model(
     depth,
     lstm_hidden_size,
     lstm_num_layer,
-    seed_train_test_split=1,
     device="cpu",
 ):
-    (
-        ode_mapping,
-        anode_mapping,
-        dde_mapping,
-        lstm_mapping,
-    ) = associate_split_idx_with_path(PATH)
-    subdir = os.listdir(PATH + "/ode/")
-    random.shuffle(subdir)
+    
+    node_dir = os.listdir(node_saved_model_path)
+    random.shuffle(node_dir)
 
     node = NODE(in_size, out_size, width_size, depth)
     node = node.to(device)
     node.load_state_dict(
-        torch.load(
-            os.path.join(PATH + "/ode/", ode_mapping[seed_train_test_split])
-            + "/ode/saved_data/last_model.pt",
-            map_location=torch.device("cpu"),
+            torch.load(
+                os.path.join(
+                    node_saved_model_path, node_dir[0] + "/ode/saved_data/last_model.pt",
+                ),
+                weights_only=True,
+                map_location=torch.device("cpu"),
+            )
         )
-    )
     node.eval()
 
-    subdir = os.listdir(PATH + "/anode/")
-    random.shuffle(subdir)
+    anode_dir = os.listdir(anode_saved_model_path)
+    random.shuffle(anode_dir)
 
     anode = ANODE(len(list_delays), in_size, out_size, width_size, depth)
     anode = anode.to(device)
     anode.load_state_dict(
-        torch.load(
-            os.path.join(PATH + "/anode/", anode_mapping[seed_train_test_split])
-            + "/anode/saved_data/last_model.pt",
-            map_location=torch.device("cpu"),
-        )
-    )
+            torch.load(
+                os.path.join(
+                    anode_saved_model_path,
+                    anode_dir[0] + "/anode/saved_data/last_model.pt",
 
+                ),
+                weights_only=True,
+                map_location=torch.device("cpu"),
+            )
+        )
+    
     anode.eval()
 
-    subdir = os.listdir(PATH + "/lstm/")
-    random.shuffle(subdir)
+    lstm_dir = os.listdir(lstm_saved_model_path)
+    random.shuffle(lstm_dir)
 
     gru = GRUModel(in_size, lstm_hidden_size, lstm_num_layer)
     gru = gru.to(device)
     gru.load_state_dict(
-        torch.load(
-            os.path.join(PATH + "/lstm/", lstm_mapping[seed_train_test_split])
-            + "/lstm/saved_data/last_model.pt",
-            map_location=torch.device("cpu"),
-        )
-    )
-    subdir = os.listdir(PATH + "/dde/")
-    random.shuffle(subdir)
+                torch.load(
+                    os.path.join(
+                        lstm_saved_model_path,
+                        lstm_dir[0] + "/lstm/saved_data/last_model.pt",
+                    ),
+                    weights_only=True,
+                    map_location=torch.device("cpu"),
+                )
+            )
+    gru.eval()
+    
+ 
+    ndde_dir = os.listdir(ndde_saved_model_path)
+    random.shuffle(ndde_dir)
 
     ndde = NDDE(list_delays, in_size, out_size, width_size, depth)
-
     ndde = ndde.to(device)
-    print(
-        torch.load(
-            os.path.join(PATH + "/dde/", dde_mapping[seed_train_test_split])
-            + "/dde/saved_data/last_model.pt",
-            map_location=torch.device("cpu"),
-        ).keys()
-    )
     ndde.load_state_dict(
-        torch.load(
-            os.path.join(PATH + "/dde/", dde_mapping[seed_train_test_split])
-            + "/dde/saved_data/last_model.pt",
-            map_location=torch.device("cpu"),
+            torch.load(
+                os.path.join(
+                    ndde_saved_model_path,
+                    ndde_dir[0] + "/dde/saved_data/last_model.pt",
+                ),
+                weights_only=True,
+                map_location=torch.device("cpu"),
+            )
         )
-    )
+    ndde.eval()
 
     return ndde, anode, node, gru
 
 
 def table_testset_error(
-    datasetname,
-    dataset_saving_path,
-    PATH,
-    in_size,
-    out_size,
-    width_size,
-    depth,
-    history_given,
-    nb_runs,
-    list_delays=torch.tensor([1.0, 1.0]),
-    device="cpu",
-):
-    ode_map, anode_map, dde_map, lstm_map = associate_split_idx_with_path(
-        PATH, max_seed_train_test_split=5
+    datasetname: str,
+    dataset_saving_path: str,
+    ndde_saved_model_path: str,
+    node_saved_model_path: str,
+    anode_saved_model_path: str,
+    lstm_saved_model_path: str,
+    in_size: int,
+    out_size: int,
+    width_size: int,
+    depth: int,
+    history_given: int,
+    loss_function = torch.nn.MSELoss(),
+    list_delays: Optional[torch.Tensor] = torch.tensor([1.0, 1.0]),
+    device: str ="cpu",
+    lstm_hidden_size: int = 5,
+    lstm_num_layers: int = 10,
+) -> Tuple[List[float], List[float], List[float], List[float]]:
+    
+    test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm = [], [], [], []
+
+    # Use a consistent device object
+    eval_device = torch.device(device)
+    print(f"Evaluation device set to: {eval_device}")
+
+    # --- 1. Load Test Data ---
+    print(f"\n--- Loading Test Data ---")
+    print(f"Dataset: '{datasetname}', Base Path: '{dataset_saving_path}'")
+    try:
+        ts, ys = load_test_data(datasetname, dataset_saving_path)
+        # Move data to the target device *once*
+        ts, ys = ts.to(eval_device), ys.to(eval_device)
+        print(f"Test data loaded. ts shape: {ts.shape}, ys shape: {ys.shape}")
+    except FileNotFoundError as e:
+        print(f"ERROR: Failed to load test data. {e}")
+        raise
+    except Exception as e:
+        print(f"ERROR: An unexpected error occurred during data loading: {e}")
+        raise
+
+
+    # --- Helper Function for Processing a Model Type ---
+    def process_model_runs(
+        model_type_name: str,
+        base_model_path: str,
+        model_class,
+        trainer_class,
+        checkpoint_rel_path: str, # e.g., "ode/saved_data/last_model.pt"
+        model_args: list, # Arguments for model constructor
+        trainer_args: list, # Arguments for trainer constructor
+        evaluate_args: list, # Extra arguments for evaluate method besides ts, ys
+        results_list: list,
+    ):
+        print(f"\n--- Processing {model_type_name} Models ---")
+        base_dir = Path(base_model_path).resolve() # Resolve to absolute path
+        print(f"Base directory: {base_dir}")
+
+        if not base_dir.is_dir():
+            print(f"Warning: {model_type_name} base directory not found or is not a directory: {base_dir}. Skipping.")
+            return # Skip this model type if base path is invalid
+
+        # Define the full relative path from run_dir to checkpoint
+        checkpoint_path_parts = Path(checkpoint_rel_path).parts
+
+        for item in base_dir.iterdir():
+            if item.is_dir(): # Process only subdirectories (each assumed to be a run)
+                run_dir = item
+                # Construct potential checkpoint path using pathlib
+                potential_checkpoint_path = run_dir.joinpath(*checkpoint_path_parts)
+                print(f"Checking Run: {run_dir.name}")
+
+                if potential_checkpoint_path.is_file():
+                    print(f"Found checkpoint: {potential_checkpoint_path}")
+                    try:
+                        # Instantiate model and move to device
+                        model = model_class(*model_args)
+                        model = model.to(eval_device)
+
+                        # Load state dict onto the correct device
+                        state_dict = torch.load(potential_checkpoint_path, map_location=eval_device, weights_only=True)
+                        model.load_state_dict(state_dict)
+                        model.eval() # Set to evaluation mode
+
+                        # Instantiate trainer
+                        if trainer_class != LSTMTrainer: 
+                            trainer = trainer_class(model, *trainer_args, create_dir=False, solver=Dopri5())
+
+                        else :
+                            trainer = trainer_class(model, *trainer_args, create_dir=False)
+
+                        pred_results = trainer.evaluate(ts, ys, *evaluate_args)
+
+                        if len(pred_results) < 3:
+                                print(f"ERROR: Trainer evaluate method for {model_type_name} did not return enough values for loss calculation.")
+                                continue
+
+                        y_pred_for_loss = pred_results[1]
+                        y_true_for_loss = pred_results[2]
+                        print(f"y_pred shape: {y_pred_for_loss.shape}, y_true shape: {y_true_for_loss.shape}")
+                        # Ensure shapes match for loss calculation if needed
+                        # (Example check, might need adjustment based on your data/models)
+                        if y_pred_for_loss.shape != y_true_for_loss.shape:
+                            print(f"WARNING: Shape mismatch for loss calculation in {run_dir.name}. "
+                                    f"Pred: {y_pred_for_loss.shape}, True: {y_true_for_loss.shape}. Skipping loss calc.")
+                            continue
+
+                        loss = loss_function(y_pred_for_loss, y_true_for_loss).item() # Get scalar float
+                        results_list.append(loss)
+                        print(f"{model_type_name} model evaluated. Loss: {loss:.6f}")
+
+                    except FileNotFoundError:
+                         print(f"ERROR: Checkpoint file disappeared unexpectedly: {potential_checkpoint_path}")
+                    except Exception as e:
+                        print(f"ERROR processing {model_type_name} model in {run_dir.name}: {e}")
+                        # Consider adding more specific error handling if needed
+                else:
+                    print(f"Checkpoint not found at expected location: {potential_checkpoint_path}. Skipping run.")
+
+
+    # --- 2. Process NODE Models ---
+    process_model_runs(
+        model_type_name="NODE",
+        base_model_path=node_saved_model_path,
+        model_class=NODE,
+        trainer_class=ODETrainer,
+        checkpoint_rel_path="ode/saved_data/last_model.pt", 
+        model_args=[in_size, out_size, width_size, depth],
+        trainer_args=[1.0, 1.0, "."], # Args for ODETrainer(model, ...)
+        evaluate_args=[ts.shape[0]], # Extra args for evaluate(ts, ys, ...)
+        results_list=test_loss_ode,
     )
 
-    test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm, test_loss_latent = (
-        [],
-        [],
-        [],
-        [],
-        [],
+    # --- 3. Process ANODE Models ---
+    process_model_runs(
+        model_type_name="ANODE",
+        base_model_path=anode_saved_model_path,
+        model_class=ANODE,
+        trainer_class=ANODETrainer,
+        checkpoint_rel_path="anode/saved_data/last_model.pt",
+        # Assuming ANODE takes len(list_delays) - adjust if incorrect
+        model_args=[len(list_delays) if list_delays is not None else 0, in_size, out_size, width_size, depth],
+        trainer_args=[1.0, 1.0, "."],
+        evaluate_args=[ts.shape[0]],
+        results_list=test_loss_anode,
     )
-    for i in range(1, nb_runs + 1):
-        ts, ys = load_test_data(
-            datasetname, dataset_saving_path, seed_train_test_split=i
-        )
 
-        node = NODE(in_size, out_size, width_size, depth)
-        node = node.to(device)
-        node.load_state_dict(
-            torch.load(
-                os.path.join(
-                    PATH + "ode/", ode_map[i] + "/ode/saved_data/last_model.pt"
-                ),
-                map_location=torch.device("cpu"),
-            )
-        )
-        node.eval()
-
-        anode = ANODE(len(list_delays), in_size, out_size, width_size, depth)
-        anode = anode.to(device)
-        anode.load_state_dict(
-            torch.load(
-                os.path.join(
-                    PATH + "anode/", anode_map[i] + "/anode/saved_data/last_model.pt"
-                ),
-                map_location=torch.device("cpu"),
-            )
-        )
-        anode.eval()
-
-        gru = GRUModel(in_size, 5, 10)  # brusselator
-        gru = gru.to(device)
-        gru.load_state_dict(
-            torch.load(
-                os.path.join(
-                    PATH + "lstm/", lstm_map[i] + "/lstm/saved_data/last_model.pt"
-                ),
-                map_location=torch.device("cpu"),
-            )
-        )
-
-        ndde = NDDE(list_delays, in_size, out_size, width_size, depth)
-        ndde = ndde.to(device)
-        ndde.load_state_dict(
-            torch.load(
-                os.path.join(
-                    PATH + "dde/", dde_map[i] + "/dde/saved_data/last_model.pt"
-                ),
-                map_location=torch.device("cpu"),
-            )
-        )
-
-        dde_ys_pred, ode_ys_pred, anode_ys_pred, lstm_ys_pred, latent_ode_pred = (
-            evaluate_test_set(ndde, node, anode, gru, latent_ode, ts, ys, history_given)
-        )
-
-        t0 = max(
-            ode_ys_pred[0][0],
-            dde_ys_pred[0][0],
-            lstm_ys_pred[0][0],
-            anode_ys_pred[0][0],
-            latent_ode_pred[0][0],
-        )
-        tf = min(
-            ode_ys_pred[0][-1],
-            dde_ys_pred[0][-1],
-            lstm_ys_pred[0][-1],
-            anode_ys_pred[0][-1],
-            latent_ode_pred[0][-1],
-        )
-
-        ode_t0 = torch.where(ode_ys_pred[0] == t0)[0][0]
-        ode_tf = torch.where(ode_ys_pred[0] == tf)[0][0]
-        test_loss_ode.append(
-            torch.mean(
-                (ode_ys_pred[1][ode_t0:ode_tf] - ode_ys_pred[2][ode_t0:ode_tf]) ** 2
-            ).item()
-        )
-        dde_t0 = torch.where(dde_ys_pred[0] == t0)[0][0]
-        dde_tf = torch.where(dde_ys_pred[0] == tf)[0][0]
-        test_loss_dde.append(
-            torch.mean(
-                (dde_ys_pred[1][dde_t0:dde_tf] - dde_ys_pred[2][dde_t0:dde_tf]) ** 2
-            ).item()
-        )
-        lstm_t0 = torch.where(lstm_ys_pred[0] == t0)[0][0]
-        lstm_tf = torch.where(lstm_ys_pred[0] == tf)[0][0]
-        test_loss_lstm.append(
-            torch.mean(
-                (lstm_ys_pred[1][lstm_t0:lstm_tf] - lstm_ys_pred[2][lstm_t0:lstm_tf])
-                ** 2
-            ).item()
-        )
-        anode_t0 = torch.where(anode_ys_pred[0] == t0)[0][0]
-        anode_tf = torch.where(anode_ys_pred[0] == tf)[0][0]
-        test_loss_anode.append(
-            torch.mean(
-                (
-                    anode_ys_pred[1][anode_t0:anode_tf]
-                    - anode_ys_pred[2][anode_t0:anode_tf]
-                )
-                ** 2
-            ).item()
-        )
-        latent_t0 = torch.where(latent_ode_pred[0] == t0)[0][0]
-        latent_tf = torch.where(latent_ode_pred[0] == tf)[0][0]
-        test_loss_latent.append(
-            torch.mean(
-                (
-                    latent_ode_pred[1][latent_t0:latent_tf]
-                    - latent_ode_pred[2][latent_t0:latent_tf]
-                )
-                ** 2
-            ).item()
-        )
-        ###classique mse
-        # test_loss_ode.append(torch.mean((ode_ys_pred[1] - ode_ys_pred[2]) ** 2).item())
-        # test_loss_dde.append(torch.mean((dde_ys_pred[1] - dde_ys_pred[2]) ** 2).item())
-        # test_loss_lstm.append(
-        #     torch.mean((lstm_ys_pred[1] - lstm_ys_pred[2]) ** 2).item()
-        # )
-        # test_loss_anode.append(
-        #     torch.mean((anode_ys_pred[1] - anode_ys_pred[2]) ** 2).item()
-        # )
-        # test_loss_ode.append(
-        #     torch.mean((ode_ys_pred[1] - ode_ys_pred[2]) ** 2).item()
-        #     / (ode_ys_pred[0].shape[0])
-        # )
-        # test_loss_dde.append(
-        #     torch.mean((dde_ys_pred[1] - dde_ys_pred[2]) ** 2).item()
-        #     / (dde_ys_pred[0].shape[0])
-        # )
-        # test_loss_lstm.append(
-        #     torch.mean((lstm_ys_pred[1] - lstm_ys_pred[2]) ** 2).item()
-        #     / (lstm_ys_pred[0].shape[0])
-        # )
-        # test_loss_anode.append(
-        #     torch.mean((anode_ys_pred[1] - anode_ys_pred[2]) ** 2).item()
-        #     / (anode_ys_pred[0].shape[0])
-        # )
-    return (
-        test_loss_ode,
-        test_loss_anode,
-        test_loss_dde,
-        test_loss_lstm,
-        test_loss_latent,
+    # --- 4. Process NDDE Models ---   
+    process_model_runs(
+        model_type_name="NDDE",
+        base_model_path=ndde_saved_model_path,
+        model_class=NDDE,
+        trainer_class=DDETrainer,
+        checkpoint_rel_path="dde/saved_data/last_model.pt",
+        model_args=[list_delays.to(eval_device), in_size, out_size, width_size, depth], # Pass delays tensor
+        trainer_args=[1.0, 1.0, "."],
+        evaluate_args=[ts.shape[0]],
+        results_list=test_loss_dde,
     )
+
+    # --- 5. Process LSTM/GRU Models ---
+    process_model_runs(
+        model_type_name="LSTM/GRU",
+        base_model_path=lstm_saved_model_path,
+        model_class=GRUModel,
+        trainer_class=LSTMTrainer,
+        checkpoint_rel_path="lstm/saved_data/last_model.pt",
+        model_args=[in_size, lstm_hidden_size, lstm_num_layers], # Adjust if GRUModel takes different args
+        trainer_args=[1.0, 1.0, "."],
+        evaluate_args=[ts.shape[0], history_given],
+        results_list=test_loss_lstm,
+    )
+
+
+    print("\n--- Evaluation Summary ---")
+    print(f"NODE losses ({len(test_loss_ode)} runs): {test_loss_ode}")
+    print(f"ANODE losses ({len(test_loss_anode)} runs): {test_loss_anode}")
+    print(f"NDDE losses ({len(test_loss_dde)} runs): {test_loss_dde}")
+    print(f"LSTM/GRU losses ({len(test_loss_lstm)} runs): {test_loss_lstm}")
+
+    return test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm

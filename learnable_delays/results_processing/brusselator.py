@@ -30,7 +30,7 @@ def plot_random_samples(
 ):
     font = {"size": 25}
     plt.rc("font", **font)
-    labels = ["truth", "anode", "dde", "ode", "lstm", "latent_ode"]
+    labels = ["truth", "anode", "dde", "ode", "lstm"]
 
     fig, axes = plt.subplots(figsize=(12, 6), nrows=1, ncols=nb_subplots)
     for i in range(nb_subplots):
@@ -70,13 +70,13 @@ def plot_random_samples(
             label="LSTM",
             linewidth=5.0,
         )
-        axes[i].plot(
-            latent_ode_pred[0],
-            latent_ode_pred[1][idx],
-            "--",
-            label="Latent ODE",
-            linewidth=5.0,
-        )
+        # axes[i].plot(
+        #     latent_ode_pred[0],
+        #     latent_ode_pred[1][idx],
+        #     "--",
+        #     label="Latent ODE",
+        #     linewidth=5.0,
+        # )
         axes[i].set_xlabel("t")
         axes[0].set_ylabel("y(t)")
         # axes.set_aspect("equal", adjustable="box")
@@ -114,21 +114,26 @@ def plot_random_samples(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Running node experiments")
-    parser.add_argument("--models_root_path", type=str)
+    parser.add_argument("--ndde_saved_model_path", type=str)
+    parser.add_argument("--node_saved_model_path", type=str)
+    parser.add_argument("--anode_saved_model_path", type=str)
+    parser.add_argument("--lstm_saved_model_path", type=str)
     parser.add_argument("--dataset_saving_path", type=str)
     args = parser.parse_args()
 
     device = "cpu"
-    models_root_path = args.models_root_path
     dataset_saving_path = args.dataset_saving_path
+    ndde_saved_model_path = args.ndde_saved_model_path
+    node_saved_model_path = args.node_saved_model_path
+    anode_saved_model_path = args.anode_saved_model_path
+    lstm_saved_model_path = args.lstm_saved_model_path
 
     ########################################################
     ############## HYPERPARAMETER FOR MODELS ###############
     ########################################################
 
-    seed_train_test_split = torch.randint(1, 5, (1,)).item()
     ts, ys = load_test_data(
-        "brusselator", dataset_saving_path, seed_train_test_split=seed_train_test_split
+        "brusselator", dataset_saving_path
     )
     ts, ys = ts.to(device), ys.to(device)
 
@@ -140,134 +145,146 @@ if __name__ == "__main__":
         torch.tensor([1.0, 1.0]),
         2,
     )
-    lstm_hidden_size, lstm_num_layer = 5, 10
+    
+    lstm_hidden_size, lstm_num_layers = 4, 10
 
-    latent_width_size, latent_depth = 16, 3
-    hidden_size, latent_size = 16, 16
-    key = jr.PRNGKey(np.random.randint(0, 100))
-    data_key, model_key, loader_key, train_key, sample_key = jr.split(key, 5)
+    # latent_width_size, latent_depth = 16, 3
+    # hidden_size, latent_size = 16, 16
+    # key = jr.PRNGKey(np.random.randint(0, 100))
+    # data_key, model_key, loader_key, train_key, sample_key = jr.split(key, 5)
 
     ########################################################
     ############## TEST MSE LOSS FOR MODELS ################
     ########################################################
-
-    test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm, latent_ode_pred = (
+    test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm = (
         table_testset_error(
             "brusselator",
-            models_root_path,
             dataset_saving_path,
+            ndde_saved_model_path,
+            node_saved_model_path,
+            anode_saved_model_path,
+            lstm_saved_model_path,
             in_size,
             out_size,
             width_size,
             depth,
             history_given,
-            nb_runs=5,
+            lstm_hidden_size=lstm_hidden_size,
+            lstm_num_layers=lstm_num_layers,
         )
     )
 
-    a, b, c, d, e = get_confidence_interval(
-        test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm, latent_ode_pred
+    a, b, c, d = get_confidence_interval(
+        test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm
     )
 
-    print(
-        test_loss_ode, test_loss_anode, test_loss_dde, test_loss_lstm, latent_ode_pred
-    )
-    print("Test LOSS...")
-    print(
-        " lstm {}, \n ode {} ,\n anode : {}, \n dde : {} , \n latent_ode {} \n".format(
-            d, a, b, c, e
-        )
-    )
-
+    print("Confidence interval for test loss ...")
+    print(f"NDDE : {a}")
+    print(f"ANODE : {b}")
+    print(f"NODE : {c}")
+    print(f"LSTM : {d}")
     ########################################################
     ######## LOADING MODELS FOR SAMPLING PREDICTION ########
     ########################################################
 
-    latent_ode = LatentODE(
-        data_size=in_size,
-        hidden_size=hidden_size,
-        latent_size=latent_size,
-        width_size=latent_width_size,
-        depth=latent_depth,
-        key=model_key,
-    )
-    dir_list = next(os.walk(models_root_path + "/latent_ode/"))[1]
-    np.random.shuffle(dir_list)
-    latent_ode = eqx.tree_deserialise_leaves(
-        models_root_path
-        + "/latent_ode/"
-        + dir_list[0]
-        + "/latent_ode/saved_data/last_model.eqx",
-        latent_ode,
-    )
-
+    # latent_ode = LatentODE(
+    #     data_size=in_size,
+    #     hidden_size=hidden_size,
+    #     latent_size=latent_size,
+    #     width_size=latent_width_size,
+    #     depth=latent_depth,
+    #     key=model_key,
+    # )
+    # dir_list = next(os.walk(models_root_path + "/latent_ode/"))[1]
+    # np.random.shuffle(dir_list)
+    # latent_ode = eqx.tree_deserialise_leaves(
+    #     models_root_path
+    #     + "/latent_ode/"
+    #     + dir_list[0]
+    #     + "/latent_ode/saved_data/last_model.eqx",
+    #     latent_ode,
+    # )
+ 
+    
     ndde, anode, node, gru = load_all_tested_model(
-        models_root_path,
+        ndde_saved_model_path,
+        node_saved_model_path,
+        anode_saved_model_path,
+        lstm_saved_model_path,
         list_delays,
         in_size,
         out_size,
         width_size,
         depth,
         lstm_hidden_size,
-        lstm_num_layer,
-        seed_train_test_split,
+        lstm_num_layers,
     )
 
     print("NDDE #params", get_number_params(ndde))
     print("ANODE #params", get_number_params(anode))
     print("NODE #params", get_number_params(node))
     print("LSTM #params", get_number_params(gru))
-    print(
-        "LATENT ODE #params",
-        sum(
-            x.size
-            for x in jax.tree_util.tree_leaves(eqx.filter(latent_ode, eqx.is_array))
-        ),
-    )
+    # print(
+    #     "LATENT ODE #params",
+    #     sum(
+    #         x.size
+    #         for x in jax.tree_util.tree_leaves(eqx.filter(latent_ode, eqx.is_array))
+    #     ),
+    # )
 
     ########################################################
     ################## EVALUATING TESTSET ##################
     ########################################################
 
-    dde_pred, ode_pred, anode_pred, lstm_pred, latent_ode_pred = evaluate_test_set(
-        ndde, node, anode, gru, latent_ode, ts, ys, history_given
+    dde_pred, ode_pred, anode_pred, lstm_pred = evaluate_test_set(
+        ndde, node, anode, gru, ts, ys, history_given
     )
 
     ########################################################
     ################ PLOTTING TESTSET SAMPLES ##############
     ########################################################
 
-    for i in range(10):
-        plot_random_samples(dde_pred, ode_pred, lstm_pred, anode_pred, latent_ode_pred)
+    for i in range(5):
+        plot_random_samples(dde_pred, ode_pred, lstm_pred, anode_pred)
 
     ########################################################
     ################ LONG TERM PREDICTIONS #################
     ########################################################
 
+    
     with torch.no_grad():
         from learnable_delays.data_generation.dynamical_systems import brusellator
 
-        y0 = np.random.uniform(0.0, 2.0, (1, 2))
-        y0[:, 1] = 0.0
-        y0 = torch.tensor(y0)
+        rdx_idx = np.random.randint(0, ys.shape[0])
+        y0 = ys[rdx_idx, 0]
+        y0 = torch.hstack([y0, torch.zeros_like(y0)])[None, ...]
 
         ## Long term predictions for brusselator
-        t0, t1, dt = 0, 75, ts[1] - ts[0]
+        t0, t1, dt = 0, 5*19, ts[1] - ts[0]
         ts_long = torch.linspace(t0, t1, int((t1 - t0) / dt))
         ys_long = brusellator(y0, ts_long, args=(1.0, 3.0))
         ys_long = ys_long.to(torch.float32)
+        ys_long = ys_long[..., 0][..., None]
 
-        dde_pred, ode_pred, anode_pred, lstm_pred, latent_ode_pred = evaluate_test_set(
-            ndde, node, anode, gru, latent_ode, ts_long, ys_long, history_given
+        dde_pred, ode_pred, anode_pred, lstm_pred = evaluate_test_set(
+            ndde, node, anode, gru, ts_long, ys_long, history_given
+        )
+
+        plot_random_samples(
+            dde_pred,
+            ode_pred,
+            lstm_pred,
+            anode_pred,
+            nb_subplots=2,
         )
 
         grad_dde_pred = torch.gradient(dde_pred[1][0], dim=0)[0].detach().numpy()
         grad_ode_pred = torch.gradient(ode_pred[1][0], dim=0)[0].detach().numpy()
         grad_anode_pred = torch.gradient(anode_pred[1][0], dim=0)[0].detach().numpy()
         grad_lstm_pred = torch.gradient(lstm_pred[1][0], dim=0)[0].detach().numpy()
-        grad_latent_ode_pred = (
-            torch.gradient(latent_ode_pred[1][0], dim=0)[0].detach().numpy()
-        )
+        # grad_latent_ode_pred = (
+        #     torch.gradient(latent_ode_pred[1][0], dim=0)[0].detach().numpy()
+        # )
         grad_ys_long = torch.gradient(ys_long[0], dim=0)[0].detach().numpy()
 
         font = {"size": 25}
@@ -275,7 +292,6 @@ if __name__ == "__main__":
 
         # Create a large figure
         plt.figure(figsize=(15, 10))
-        labels = ["truth", "anode", "dde", "ode", "lstm", "latent_ode"]
         plt.plot(grad_ys_long, ys_long[0], label="TRUTH", linewidth=5.0)
         plt.plot(
             grad_anode_pred,
@@ -305,19 +321,20 @@ if __name__ == "__main__":
             label="LSTM",
             linewidth=5.0,
         )
-        plt.plot(
-            grad_latent_ode_pred,
-            latent_ode_pred[1][0].detach().numpy(),
-            "--",
-            label="LATENT_ODE",
-            linewidth=5.0,
-        )
+        # plt.plot(
+        #     grad_latent_ode_pred,
+        #     latent_ode_pred[1][0].detach().numpy(),
+        #     "--",
+        #     label="LATENT_ODE",
+        #     linewidth=5.0,
+        # )
         plt.legend()
-        # Set x and y limits based on the data
-        plt.xlim(-0.2, 0.5)  # Set x-limits using ys_long
-        plt.ylim(0.0, 4.0)  # Set y-limits using ys_gradient
+        plt.xlim(-0.2, 0.5)  
+        plt.ylim(0.0, 4.0)  
         plt.xlabel("y(t)")
         plt.ylabel("y'(t)")
         plt.tight_layout()
         plt.savefig("phase_space_brusselator_long_predictions.png")
         plt.close()
+
+        
