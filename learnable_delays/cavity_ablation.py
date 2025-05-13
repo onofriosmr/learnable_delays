@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from torchdde import RK4
+from torchdde import Dopri5
 
 from learnable_delays.models.models import NDDE
 from learnable_delays.trainer.dde_trainer import DDETrainer
@@ -19,7 +19,6 @@ if __name__ == "__main__":
     parser.add_argument("--lr", type=float)
     parser.add_argument("--patience", type=int)
     parser.add_argument("--init_ts_length", type=int)
-    parser.add_argument("--seed_train_test_split", type=int)
     parser.add_argument("--dataset_saving_path", type=str)
     parser.add_argument("--train_saving_path", type=str)
     parser.add_argument("--fixed_delays", type=str, default="false")
@@ -28,7 +27,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     torch.manual_seed(args.seed)
     dataset_saving_path = args.dataset_saving_path
-    seed_train_test_split = args.seed_train_test_split
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -38,16 +36,17 @@ if __name__ == "__main__":
         args.dataset_saving_path + "/ys.pt", weights_only=True
     ), torch.load(args.dataset_saving_path + "/ts.pt", weights_only=True)
     ys = ys.to(torch.float32)
+    ts = ts.to(torch.float32)
     ys, ts = ys.to(device), ts.to(device)
     print("ys.shape, ts.shape", ys.shape, ts.shape)
 
     train_idx, val_idx, test_idx = (
         np.load(
-            args.dataset_saving_path + f"/train_indices_{seed_train_test_split}.npy"
+            args.dataset_saving_path + f"/train_indices.npy"
         ),
-        np.load(args.dataset_saving_path + f"/val_indices_{seed_train_test_split}.npy"),
+        np.load(args.dataset_saving_path + f"/val_indices.npy"),
         np.load(
-            args.dataset_saving_path + f"/test_indices_{seed_train_test_split}.npy"
+            args.dataset_saving_path + f"/test_indices.npy"
         ),
     )
 
@@ -59,38 +58,44 @@ if __name__ == "__main__":
     lr, init_ts_length, max_epochs, validate_every, patience = (
         args.lr,
         args.init_ts_length,
-        1000000,
+        args.patience,
         1,
         args.patience,
     )    
-    in_size, out_size, width_size, depth = ys.shape[-1], ys.shape[-1], 32, 3
-    lr_init, lr_final, solver = lr, lr / 100, RK4()
+    in_size, out_size, width_size, depth= ys.shape[-1], ys.shape[-1], 32, 3
+    lr_init, lr_final, solver = lr, lr / 100, Dopri5()
+    try :
+        solver.to(device)
+    except :
+        pass
+
     save_every = 500
 
     print("TRAINNING DDE")
     nb_delay, fixed_delays = args.delays, args.fixed_delays
-    range_delays = torch.linspace(0.2, 1.0, 9)
+    range_delays = torch.linspace(0.2, 1.0, 9, dtype=torch.float32)
     array_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
     
-    list_delays = range_delays[array_id]
+    list_delays = range_delays[array_id].view(1)
     list_delays = torch.nn.Parameter(list_delays)
     list_delays = list_delays.to(device)
 
-    model = NDDE(list_delays, in_size, out_size, width_size, depth)
+    model = NDDE(list_delays, in_size, out_size, width_size, depth, torch.nn.SiLU)
     model = model.to(device)
+
+    saving_path = args.train_saving_path + "_" + str(array_id)
 
     trainer = DDETrainer(
         model,
         lr_init=lr_init,
         lr_final=lr_final,
-        saving_path=args.train_saving_path,
+        saving_path=saving_path,
         solver=solver,
         discretize_then_optimize=discretize_then_optimize,
     )
 
     dic_data = {
         "metadata": {
-            "seed_train_test_split": seed_train_test_split,
             "seed": args.seed,
             "input_shape": ys.shape,
             "dataset_size": ys.shape[0],
@@ -112,13 +117,13 @@ if __name__ == "__main__":
         }
     }
 
-    with open(args.train_saving_path + "/dde/hyper_parameters.json", "w") as file:
+    with open(saving_path + "/dde/hyper_parameters.json", "w") as file:
         json.dump([dic_data], file)
 
     for i in range(ys.shape[0]):
         plt.plot(ys[i].cpu().detach().numpy(), label="Truth")
     plt.savefig(
-        args.train_saving_path + "/dde/training_data.png",
+        saving_path + "/dde/training_data.png",
         bbox_inches="tight",
         dpi=100,
     )
