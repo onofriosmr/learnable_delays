@@ -55,9 +55,7 @@ if __name__ == "__main__":
     ys, ts = ys.to(torch.float32), ts.to(torch.float32)
     ys, ts = ys.to(device), ts.to(device)
     print("ys.shape, ts.shape", ys.shape, ts.shape)
-    # Done before  did min max scaling might not work great 
-    # mean, std = torch.mean(ys, dim=1, keepdim=True), torch.std(ys, dim=1, keepdim=True)
-    # ys = (ys - mean) / std
+
     train_idx, val_idx, test_idx = (
         np.load(
             args.dataset_saving_path + f"/train_indices.npy"
