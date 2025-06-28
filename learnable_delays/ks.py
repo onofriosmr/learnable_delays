@@ -86,16 +86,19 @@ if __name__ == "__main__":
         args.patience,
     )    
     in_size, out_size, width_size, depth = ys.shape[-1], ys.shape[-1], 64, 3
-    lr_init, lr_final, solver = lr, lr / 10, Dopri5()
-    save_every = 1
+    lr_init, lr_final, solver, weight_decay = lr, lr / 10, Dopri5(), 1e-5
+    activation = torch.nn.SiLU
+    save_every = 500
     try :
         solver.to(device)
     except :
         pass
+
+    print("Training start...")
     if args.model == "dde":
         print("TRAINNING DDE")
         nb_delay, fixed_delays = args.delays, args.fixed_delays
-
+        
         r1, r2 = torch.tensor(0.3, device=device), torch.tensor(1.5, device=device) 
         list_delays = (r1 - r2) * torch.rand((nb_delay,), device=device) + r2
         list_delays = torch.nn.Parameter(list_delays)
@@ -103,7 +106,7 @@ if __name__ == "__main__":
         print("Initial delays", list_delays)
         list_delays = list_delays.to(device)
 
-        model = NDDE(list_delays, in_size, out_size, width_size, depth)
+        model = NDDE(list_delays, in_size, out_size, width_size, depth, activation=activation)
         model = model.to(device)
 
         trainer = DDETrainer(
@@ -113,6 +116,7 @@ if __name__ == "__main__":
             saving_path=args.train_saving_path,
             solver=solver,
             discretize_then_optimize=discretize_then_optimize,
+            wd=weight_decay
         )
 
         dic_data = {
@@ -165,7 +169,7 @@ if __name__ == "__main__":
     if args.model == "anode":
         print("TRAINNING ANODE")
 
-        model = ANODE(args.delays, in_size, out_size, width_size, depth)
+        model = ANODE(args.delays, in_size, out_size, width_size, depth, activation=activation)
         model = model.to(device)
 
         print(
@@ -179,6 +183,7 @@ if __name__ == "__main__":
             saving_path=args.train_saving_path,
             solver=solver,
             discretize_then_optimize=discretize_then_optimize,
+            wd=weight_decay
         )
 
         dic_data = {
@@ -230,7 +235,7 @@ if __name__ == "__main__":
         model = model.to(device)
 
         trainer = LSTMTrainer(
-            model, lr_init=lr_init, lr_final=lr_final, saving_path=args.train_saving_path
+            model, lr_init=lr_init, lr_final=lr_final, saving_path=args.train_saving_path,             wd=weight_decay
         )
 
         dic_data = {
@@ -280,7 +285,7 @@ if __name__ == "__main__":
     if args.model == "ode":
         print("TRAINNING ODE")
 
-        model = NODE(in_size, out_size, width_size, depth)
+        model = NODE(in_size, out_size, width_size, depth, activation=activation)
         model = model.to(device)
 
         trainer = ODETrainer(
@@ -290,6 +295,7 @@ if __name__ == "__main__":
             saving_path=args.train_saving_path,
             discretize_then_optimize=discretize_then_optimize,
             solver=solver,
+            wd=weight_decay
         )
 
         dic_data = {
