@@ -1,29 +1,19 @@
 #!/bin/bash
-#SBATCH -J opt_delay
+#SBATCH -J cavity_ablation_exp
 #SBATCH --gres=gpu:1
-#SBATCH --partition=besteffort
+#SBATCH --partition=gpu
 #SBATCH --nodes=1
 #SBATCH -t 5-0
-#SBATCH --array=0-8%8
+#SBATCH --array=0-8%2
 #SBATCH --output=out_%A_%a.out
 #SBATCH --error=out_%A_%a.err
 set -x
 
-nvidia-smi
-
-if [ -n $SLURM_JOB_ID ];  then
-    # check the original location through scontrol and $SLURM_JOB_ID
-    SCRIPT_PATH=$(scontrol show job $SLURM_JOBID | awk -F= '/Command=/{print $2}')
-else
-    # otherwise: started with bash. Get the real location.
-    SCRIPT_PATH=$(realpath $0)
-fi
-SCRIPT_DIR=$(dirname "$(dirname "${THEPATH}")")
-
-
+SCRIPT_DIR="/home/tau/tmonsel/learnable_delays/learnable_delays/bash_scripts"
 DATASET_SAVE_DIR="${SCRIPT_DIR}/../../dataset_folder/cavity/"
 # Set current date and time
 NOW=$(date +"%m_%d_%Y_%H:%M:%S")
+
 
 # Set default directory
 if [ -z "$2" ]; then
@@ -37,14 +27,13 @@ echo "Dataset save dir: ${DATASET_SAVE_DIR}"
 echo "Train save dir: ${TRAIN_SAVE_DIR}"
 
 # Set variables
-SEED_TRAIN_TEST_SPLIT=1
-INIT_TS_LENGTH=50
-PATIENCE=50
-LR=0.005
+INIT_TS_LENGTH=338
+PATIENCE=6000
+LR=0.001 
 DELAYS=1
 MODEL="dde"
 FIXED_DELAYS=$1 # either true or false
-SEED=1256
+SEED=12567
 
 export SLURM_ARRAY_TASK_ID
 
@@ -60,7 +49,6 @@ echo $slurm_filename
 python "${SCRIPT_DIR}/../cavity_ablation.py" \
     --train_saving_path="${TRAIN_SAVE_DIR}" \
     --dataset_saving_path="${DATASET_SAVE_DIR}" \
-    --seed_train_test_split="${SEED_TRAIN_TEST_SPLIT}" \
     --fixed_delays="${FIXED_DELAYS}" \
     --delays="$DELAYS" \
     --lr="$LR" \

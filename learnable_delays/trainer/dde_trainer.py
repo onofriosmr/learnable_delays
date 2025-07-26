@@ -269,7 +269,10 @@ class DDETrainer(BaseTrainer):
         )
         history_interpolator = TorchLinearInterpolator(ts_history_train, ys_history)
         history_function = lambda t: history_interpolator(t)
-        controller = AdaptiveStepSizeController(rtol=1e-7, atol=1e-9)
+        # this is controller used for brusselator problem
+        # controller = AdaptiveStepSizeController(rtol=1e-7, atol=1e-9)
+        # this is the one used for cavity and ks
+        controller = AdaptiveStepSizeController(rtol=1e-3, atol=1e-6)
         ret = integrate(
             self.model,
             self.solver,
@@ -282,7 +285,7 @@ class DDETrainer(BaseTrainer):
             delays=self.model.delays,
             stepsize_controller=controller,
             discretize_then_optimize=self.discretize_then_optimize,
-            max_steps=10000,
+            max_steps=2**15
         )
         return ts_train, ret, ys
 

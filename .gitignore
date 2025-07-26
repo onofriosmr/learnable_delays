@@ -1,10 +1,12 @@
 
 
 cavity_data/
-dataset_folder/
+dataset_folder*/
 margaret/
 titanic*/
 *.pt 
 meta_data/
 __pycache__/
 *.pyc
+tmlr_images/
+tmp.py

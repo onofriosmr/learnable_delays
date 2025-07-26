@@ -1,48 +1,24 @@
 #!/bin/bash
-#SBATCH -J dde_solver
+#SBATCH -J cavity_exp
 #SBATCH --gres=gpu:1
-#SBATCH --partition=besteffort
+#SBATCH --partition=gpu
 #SBATCH --nodes=1
 #SBATCH -t 7-0
 #SBATCH --output=out%j.out              # nom du fichier de sortie
 #SBATCH --error=out%j.err               # nom du fichier d'erreur (ici commun avec la sortie)
 set -x
 
-# Get the directory of the current script
 
-if [ -n $SLURM_JOB_ID ];  then
-    # check the original location through scontrol and $SLURM_JOB_ID
-    SCRIPT_PATH=$(scontrol show job $SLURM_JOBID | awk -F= '/Command=/{print $2}')
-else
-    # otherwise: started with bash. Get the real location.
-    SCRIPT_PATH=$(realpath $0)
-fi
-SCRIPT_DIR=$(dirname "$(dirname "${THEPATH}")")
-
-
-# SCRIPT_DIR="${SLURM_SUBMIT_DIR}"
-echo "Script file path: ${SCRIPT_DIR}"
-
-catch() {
-    echo "Failed to get script file path. Using fallback method."
-    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
-    echo "Script file path inside catch: ${SCRIPT_FILE}"
-}
-
-try
-if [ "${SCRIPT_DIR: -3}" != ".sh" ]; then
-    catch
-fi
-
+SCRIPT_DIR="/home/tau/tmonsel/learnable_delays/learnable_delays/bash_scripts"
 DATASET_SAVE_DIR="${SCRIPT_DIR}/../../dataset_folder/cavity/"
 # Set current date and time
 NOW=$(date +"%m_%d_%Y_%H:%M:%S")
 
 # Set default directory
-if [ -z "$2" ]; then
+if [ -z "$1" ]; then
     TRAIN_SAVE_DIR="${SCRIPT_DIR}/../../meta_data/cavity/${NOW}"
 else
-    TRAIN_SAVE_DIR="${SCRIPT_DIR}/../../meta_data/cavity/$2/${NOW}"
+    TRAIN_SAVE_DIR="${SCRIPT_DIR}/../../meta_data/cavity/$1/${NOW}"
 fi 
 
 echo "Script dir: ${SCRIPT_DIR}"
@@ -50,13 +26,12 @@ echo "Dataset save dir: ${DATASET_SAVE_DIR}"
 echo "Train save dir: ${TRAIN_SAVE_DIR}"
 
 # Set variables
-SEED_TRAIN_TEST_SPLIT=$1
-INIT_TS_LENGTH=50
-PATIENCE=50
-LR=0.005
+INIT_TS_LENGTH=338
+PATIENCE=6000
+LR=0.001 
 DELAYS=1
 MODEL="dde"
-FIXED_DELAYS="false" # either true or false
+FIXED_DELAYS="true" # either true or false
 SEED=$((RANDOM % 10000 + 1))
 
 
@@ -64,7 +39,6 @@ SEED=$((RANDOM % 10000 + 1))
 python "${SCRIPT_DIR}/../cavity.py" \
     --train_saving_path="${TRAIN_SAVE_DIR}" \
     --dataset_saving_path="${DATASET_SAVE_DIR}" \
-    --seed_train_test_split="${SEED_TRAIN_TEST_SPLIT}" \
     --fixed_delays="${FIXED_DELAYS}" \
     --model="$MODEL" \
     --delays="$DELAYS" \
